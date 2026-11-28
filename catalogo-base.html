@@ -450,6 +450,13 @@
   .item-hist .cab { padding:10px 12px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .item-hist .det { display:none; padding:0 12px 12px; font-size:0.82rem; border-top:1px dashed var(--metal-claro); }
   .item-hist.abierto .det { display:block; }
+  #overlay-comprobante { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:60; align-items:flex-end; }
+  #overlay-comprobante.abierto { display:flex; }
+  #panel-comprobante { background:var(--metal); width:100%; max-height:92vh; overflow-y:auto; border-radius:16px 16px 0 0; padding:20px; }
+  #panel-comprobante h2 { margin:0 0 10px; font-size:1.15rem; display:flex; justify-content:space-between; align-items:center; }
+  #panel-comprobante h2 button { background:none; border:none; color:var(--texto-tenue); font-size:1.2rem; cursor:pointer; }
+  #panel-comprobante .btn-comp { width:100%; border:none; font-weight:800; font-size:1rem; padding:13px; border-radius:8px; cursor:pointer; margin-top:8px; }
+  #vista-ticket { background:#fff; color:#000; border-radius:6px; padding:10px; margin:10px auto; font-family:'Courier New',monospace; font-size:12px; line-height:1.35; overflow:hidden; }
   #overlay-venta {
     display: none;
     position: fixed;
@@ -831,8 +838,28 @@
     </div>
     <button onclick="cerrarVentaEnCurso()" style="width:100%; background:var(--asfalto); color:var(--texto); border:1px dashed var(--metal-claro); padding:12px; border-radius:8px; font-weight:700; cursor:pointer; margin-bottom:10px;">🔍 Agregar más productos (buscar por código)</button>
     <button id="btn-cobrar-venta" onclick="cobrarVentaEnCurso()" style="width:100%; background:var(--naranja); color:#1a1a1a; border:none; font-weight:800; font-size:1.05rem; padding:14px; border-radius:8px; cursor:pointer; margin-bottom:10px;">💰 Cobrar</button>
+    <button onclick="abrirUltimoComprobante()" style="width:100%; background:none; color:var(--texto-tenue); border:1px solid var(--metal-claro); padding:10px; border-radius:8px; cursor:pointer; margin-bottom:10px;">🧾 Ver / imprimir el último comprobante</button>
     <button onclick="vaciarVentaEnCurso()" style="width:100%; background:none; color:var(--texto-tenue); border:1px solid var(--metal-claro); padding:10px; border-radius:8px; cursor:pointer;">Vaciar venta</button>
     <div id="estado-venta" style="text-align:center; font-size:0.85rem; color:var(--verde-stock); margin-top:10px;"></div>
+  </div>
+</div>
+
+<!-- Comprobante de la venta: imprimir ticket y compartir -->
+<div id="overlay-comprobante" onclick="if(event.target===this) cerrarComprobante()">
+  <div id="panel-comprobante">
+    <h2><span id="titulo-comprobante">✅ Venta registrada</span> <button onclick="cerrarComprobante()">✕</button></h2>
+    <input type="text" id="comp-cliente" placeholder="Nombre del cliente (opcional)" oninput="redibujarTicket()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:10px; border-radius:6px; margin-bottom:8px;">
+    <label style="font-size:0.8rem; color:var(--texto-tenue);">Ancho del papel de la impresora
+      <select id="comp-ancho" onchange="redibujarTicket()" style="margin-left:6px; background:var(--asfalto); color:var(--texto); border:1px solid var(--metal-claro); padding:6px; border-radius:5px;">
+        <option value="58">58 mm (chica)</option>
+        <option value="80">80 mm</option>
+      </select>
+    </label>
+    <div id="vista-ticket"></div>
+    <button class="btn-comp" style="background:var(--amarillo); color:#1a1a1a;" onclick="imprimirTicket()">🖨️ Imprimir ticket</button>
+    <button class="btn-comp" style="background:var(--verde-stock); color:#0a0a0a;" onclick="compartirComprobanteTexto()">📤 Compartir comprobante (WhatsApp / texto)</button>
+    <button class="btn-comp" style="background:var(--asfalto); color:var(--texto); border:1px solid var(--metal-claro);" onclick="compartirComprobanteImagen()">🖼️ Compartir como imagen</button>
+    <div id="estado-comprobante" style="text-align:center; font-size:0.85rem; color:var(--verde-stock); margin-top:10px;"></div>
   </div>
 </div>
 
@@ -3583,11 +3610,130 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     guardarPlanillaLocal();
     renderPlanilla();
     registrarHistorial("venta_caja", "", VENTAS_DIA.slice(-lineas.length), 0, resultado.pagos);
+    const comprobante = {
+      fecha: new Date().toISOString(),
+      items: lineas.map(it => ({ codigo: it.codigo || "", descripcion: it.descripcion || "", cantidad: it.cantidad,
+        precioUnitario: (it._subCobrado || 0) / it.cantidad, subtotal: it._subCobrado || 0 })),
+      total: totalCobrado,
+      pagos: resultado.pagos
+    };
     VENTA_EN_CURSO = [];
     guardarVentaEnCurso();
     renderVentaEnCurso();
     cerrarVentaEnCurso();
     mostrarDebug("✅ Venta registrada: " + lineas.length + " producto(s), $" + fmtVenta(totalCobrado));
+    abrirComprobante(comprobante, true);
+  }
+
+  // ===== Comprobante / ticket de la venta =====
+  let COMPROBANTE = null;
+  const escTk = t => String(t == null ? "" : t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const pesosTk = n => "$" + (Number(n) || 0).toLocaleString("es-AR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  function fechaTk(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString("es-AR") + " " + d.toLocaleTimeString("es-AR", {hour: "2-digit", minute: "2-digit"});
+  }
+  function abrirComprobante(v, esNueva) {
+    COMPROBANTE = v;
+    try { localStorage.setItem("ultimoComprobante", JSON.stringify(v)); } catch (e) {}
+    document.getElementById("titulo-comprobante").textContent = esNueva ? "✅ Venta registrada" : "🧾 Último comprobante";
+    document.getElementById("comp-cliente").value = v.cliente || "";
+    const ancho = localStorage.getItem("anchoTicket");
+    if (ancho) document.getElementById("comp-ancho").value = ancho;
+    document.getElementById("estado-comprobante").textContent = "";
+    redibujarTicket();
+    document.getElementById("overlay-comprobante").classList.add("abierto");
+  }
+  function abrirUltimoComprobante() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem("ultimoComprobante") || "null"); } catch (e) {}
+    if (!v || !v.items || !v.items.length) { alert("Todavía no hay ninguna venta cobrada en este aparato."); return; }
+    abrirComprobante(v, false);
+  }
+  function cerrarComprobante() { document.getElementById("overlay-comprobante").classList.remove("abierto"); }
+  function anchoTicketMm() { return document.getElementById("comp-ancho").value === "80" ? 80 : 58; }
+  // Cuerpo del ticket en HTML (sirve para la vista previa, la impresión y la imagen)
+  function armarTicketHTML(v, cliente) {
+    const filas = v.items.map(it =>
+      '<div style="margin-top:5px;">' + (it.codigo && it.codigo !== "—" ? '<div>' + escTk(it.codigo) + '</div>' : '') +
+      '<div>' + escTk(it.descripcion) + '</div>' +
+      '<div style="display:flex; justify-content:space-between;"><span>' + it.cantidad + ' x ' + pesosTk(it.precioUnitario) + '</span><b>' + pesosTk(it.subtotal) + '</b></div></div>'
+    ).join('<div style="border-top:1px dashed #000; margin-top:5px;"></div>');
+    const p = v.pagos || {};
+    const pagos = [["Efectivo", p.efectivo], ["Transferencia", p.transferencia], ["Tarjeta", p.tarjeta]]
+      .filter(x => Number(x[1]) > 0).map(x => '<div style="display:flex; justify-content:space-between;"><span>' + x[0] + '</span><span>' + pesosTk(x[1]) + '</span></div>').join("");
+    return '<div style="text-align:center; font-weight:bold;">' + escTk(fechaTk(v.fecha)) + '</div>' +
+      (cliente ? '<div style="text-align:center;">Cliente: ' + escTk(cliente) + '</div>' : '') +
+      '<div style="border-top:1px dashed #000; margin:6px 0 2px;"></div>' + filas +
+      '<div style="border-top:1px dashed #000; margin:8px 0 4px;"></div>' +
+      '<div style="display:flex; justify-content:space-between; font-size:1.2em;"><b>TOTAL</b><b>' + pesosTk(v.total) + '</b></div>' +
+      (pagos ? '<div style="margin-top:4px;">' + pagos + '</div>' : '') +
+      '<div style="text-align:center; margin-top:10px; font-weight:bold;">Válido como presupuesto</div>';
+  }
+  function redibujarTicket() {
+    if (!COMPROBANTE) return;
+    COMPROBANTE.cliente = document.getElementById("comp-cliente").value.trim();
+    try { localStorage.setItem("anchoTicket", String(anchoTicketMm())); localStorage.setItem("ultimoComprobante", JSON.stringify(COMPROBANTE)); } catch (e) {}
+    const vista = document.getElementById("vista-ticket");
+    vista.style.width = (anchoTicketMm() === 80 ? 300 : 220) + "px";
+    vista.innerHTML = armarTicketHTML(COMPROBANTE, COMPROBANTE.cliente);
+  }
+  function textoComprobante(v) {
+    const l = [fechaTk(v.fecha)];
+    if (v.cliente) l.push("Cliente: " + v.cliente);
+    l.push("");
+    v.items.forEach(it => l.push(it.cantidad + " x " + (it.codigo && it.codigo !== "—" ? it.codigo + " " : "") + it.descripcion + " — " + pesosTk(it.subtotal)));
+    l.push("", "TOTAL: " + pesosTk(v.total), "", "Válido como presupuesto");
+    return l.join("\n");
+  }
+  function imprimirTicket() {
+    if (!COMPROBANTE) return;
+    const mm = anchoTicketMm();
+    const doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Presupuesto</title><style>' +
+      '@page{size:' + mm + 'mm auto;margin:2mm;} html,body{margin:0;padding:0;background:#fff;color:#000;} ' +
+      'body{width:' + (mm - 6) + 'mm;font-family:"Courier New",monospace;font-size:' + (mm === 80 ? 13 : 11) + 'px;line-height:1.35;}' +
+      '</style></head><body>' + armarTicketHTML(COMPROBANTE, COMPROBANTE.cliente) + '</body></html>';
+    let fr = document.getElementById("marco-ticket");
+    if (fr) fr.remove();
+    fr = document.createElement("iframe");
+    fr.id = "marco-ticket";
+    fr.style.cssText = "position:fixed; right:0; bottom:0; width:0; height:0; border:0; visibility:hidden;";
+    document.body.appendChild(fr);
+    fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert("No se pudo abrir la impresión: " + e.message); } };
+    fr.srcdoc = doc;
+    document.getElementById("estado-comprobante").textContent = "Se abrió la impresión. Elegí tu impresora (o la app de la impresora) y tocá Imprimir.";
+  }
+  async function compartirComprobanteTexto() {
+    if (!COMPROBANTE) return;
+    const texto = textoComprobante(COMPROBANTE);
+    if (navigator.share) {
+      try { await navigator.share({ title: "Presupuesto", text: texto }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+  }
+  async function compartirComprobanteImagen() {
+    if (!COMPROBANTE) return;
+    const est = document.getElementById("estado-comprobante");
+    if (typeof html2canvas === "undefined") { est.textContent = "No se pudo generar la imagen (sin conexión). Probá con 'Compartir comprobante'."; return; }
+    est.textContent = "⏳ Generando imagen...";
+    try {
+      const caja = document.createElement("div");
+      caja.style.cssText = "position:fixed; left:-9999px; top:0; width:" + (anchoTicketMm() === 80 ? 380 : 280) + "px; background:#fff; color:#000; padding:14px; font-family:'Courier New',monospace; font-size:14px; line-height:1.35;";
+      caja.innerHTML = armarTicketHTML(COMPROBANTE, COMPROBANTE.cliente);
+      document.body.appendChild(caja);
+      const canvas = await html2canvas(caja, { backgroundColor: "#ffffff", scale: 2 });
+      caja.remove();
+      const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+      const archivo = new File([blob], "Comprobante_" + new Date().toISOString().slice(0,16).replace("T","_").replace(":","") + ".png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], title: "Presupuesto" }); est.textContent = ""; return; } catch (e) { est.textContent = ""; return; }
+      }
+      const url = URL.createObjectURL(archivo);
+      const a = document.createElement("a"); a.href = url; a.download = archivo.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      avisoDescarga(archivo.name);
+      est.textContent = "";
+    } catch (e) { est.textContent = "❌ No se pudo generar la imagen: " + e.message; }
   }
 
   // Le pone puntos de miles mientras escribís en un campo de monto (ej: 50000 -> 50.000)
