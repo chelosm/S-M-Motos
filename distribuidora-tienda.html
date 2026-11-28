@@ -752,7 +752,11 @@ async function cargarConfigPrecios(){
 // Precio de venta = costo (con IVA) + ganancia, igual que "Venta sugerido" en la web:
 // usa el margen propio del producto si lo tiene, si no el margen general de la web.
 function margenDeProducto(margenProd){
-  if(margenProd != null && margenProd !== "" && !isNaN(parseFloat(margenProd))) return parseFloat(margenProd);
+  // Manda el porcentaje que cada uno puso en el botón 📈 de la web EN ESTE MISMO celular
+  // (igual que el dólar). Si en este aparato nunca se usó la web, se usa el de la web principal
+  // (tabla ConfigTienda). El margen propio guardado en cada producto ya no se usa.
+  const loc = parseFloat(localStorage.getItem("margenHada"));
+  if(!isNaN(loc) && loc >= 0) return loc;
   return margenWeb;
 }
 function conGananciaWeb(costoConIva, margenProd){
@@ -763,7 +767,7 @@ function conGananciaWeb(costoConIva, margenProd){
 function actualizarAvisoCostos(){
   const el = document.getElementById("aviso-costos");
   if(!el) return;
-  el.textContent = (margenWeb != null)
+  el.textContent = (margenDeProducto() != null)
     ? "Precios de venta sugerida (costo + ganancia). Tocá la foto para ver tu costo."
     : "\"Estos precios son costos!\"";
 }
@@ -885,19 +889,29 @@ async function cargarProductos(){
 // precio fijo cargado a mano, así los dos lugares parten siempre del mismo número
 // y cada uno le suma su propio margen tal como ya lo hacía.
 let cacheCostos = null, cacheCostosHora = 0;
+// Busca el costo de un código: primero igual (sin mayúsculas ni espacios) y, si no está,
+// ignorando también guiones, puntos y barras ("GM 0145" = "GM-0145" = "gm0145"),
+// siempre que esa forma compacta corresponda a UN solo producto del catálogo.
+function buscarCostoPorCodigo(codigo){
+  if(!cacheCostos || !codigo) return undefined;
+  const {costoPorCodigo, margenPorCodigo, compacto} = cacheCostos;
+  const k = normalizarCodigo(codigo);
+  if(costoPorCodigo[k] !== undefined) return {costo: costoPorCodigo[k], margen: margenPorCodigo[k]};
+  const c = compactarCodigo(codigo);
+  const hit = compacto[c];
+  if(hit && hit !== "ambiguo" && costoPorCodigo[hit] !== undefined) return {costo: costoPorCodigo[hit], margen: margenPorCodigo[hit]};
+  return undefined;
+}
 function aplicarCostosGuardados(){
   if(!cacheCostos) return;
-  const {costoPorCodigo, margenPorCodigo} = cacheCostos;
   productos.forEach(p => {
-    if(p.codigo){
-      const costo = costoPorCodigo[normalizarCodigo(p.codigo)];
-      if(costo != null){ p.precio_usd = costo; p.margen_cat = margenPorCodigo[normalizarCodigo(p.codigo)]; }
-    }
+    const r = p.codigo ? buscarCostoPorCodigo(p.codigo) : undefined;
+    if(r && r.costo != null){ p.precio_usd = r.costo; p.margen_cat = r.margen; }
     if(Array.isArray(p.variantes)){
       p.variantes.forEach(v => {
         if(!v.codigo) return;
-        const costo = costoPorCodigo[normalizarCodigo(v.codigo)];
-        if(costo != null){ v.precio_usd = costo; v.margen_cat = margenPorCodigo[normalizarCodigo(v.codigo)]; }
+        const rv = buscarCostoPorCodigo(v.codigo);
+        if(rv && rv.costo != null){ v.precio_usd = rv.costo; v.margen_cat = rv.margen; }
       });
     }
   });
@@ -950,7 +964,12 @@ async function vincularCostosDelCatalogo(){
   }
   // Si quedó incompleta no la guardamos: la próxima carga vuelve a intentar.
   if(completo || !cacheCostos){
-    cacheCostos = {costoPorCodigo, margenPorCodigo};
+    const compacto = {};
+    Object.keys(costoPorCodigo).forEach(k => {
+      const c = compactarCodigo(k);
+      compacto[c] = (compacto[c] === undefined) ? k : (compacto[c] === k ? k : "ambiguo");
+    });
+    cacheCostos = {costoPorCodigo, margenPorCodigo, compacto};
     cacheCostosHora = completo ? Date.now() : 0;
   }
   aplicarCostosGuardados();
@@ -2673,6 +2692,10 @@ window.addEventListener("storage", (e) => {
   // Si en otra pestaña se inicia o cierra sesión, la tienda se actualiza sola
   if(e.key === "sesionSMMotos" || (e.key && e.key.indexOf("sb-") === 0 && e.key.indexOf("auth-token") !== -1)){
     location.reload();
+    return;
+  }
+  if(e.key === "margenHada"){
+    renderTabs(); renderGrid(); renderCarrito(); sincronizarPresupuestoCompartido();
     return;
   }
   if(e.key === "valorDolarHada"){

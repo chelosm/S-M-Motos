@@ -764,8 +764,8 @@
   <label style="font-size:0.8rem; color:var(--texto-tenue); display:block; margin-bottom:4px;">Costo neto en USD (sin IVA)</label>
   <input type="number" id="editor-precio-usd" step="0.01" placeholder="Ej: 1.70" style="margin-bottom:16px;">
 
-  <label style="font-size:0.8rem; color:var(--texto-tenue); display:block; margin-bottom:4px;">Margen propio de este producto (%) — dejalo vacío para usar el margen general</label>
-  <input type="number" id="editor-margen-pct" step="1" placeholder="Ej: 20, 50, 100..." style="margin-bottom:16px;">
+  <!-- El margen propio por producto ya no se usa: manda el botón 📈 -->
+  <input type="number" id="editor-margen-pct" style="display:none;">
 
   <div id="editor-bloque-stock-comercio" style="display:none; margin-bottom:16px; padding:12px; background:var(--asfalto); border-radius:8px;">
     <label style="font-size:0.85rem; display:block;">📦 Stock del comercio (unidades)
@@ -1013,8 +1013,10 @@
   let valorDolar = 1;
   let margenPct = 30; // margen de ganancia por defecto, editable
 
+  // El margen lo elige cada uno con su botón 📈 y vale para TODOS los productos
+  // (también en tu sesión). El margen propio guardado en cada producto ya no se usa.
   function margenDe(producto) {
-    return (producto.margen_pct != null && producto.margen_pct !== "") ? producto.margen_pct : margenPct;
+    return margenPct;
   }
   let mostrarCostos = true; // el "ojo": true = se ven costo y margen (y también controla si la tienda muestra precios a los clientes)
 
@@ -1547,7 +1549,7 @@
             <strong>$${fmt(costoConIva)}</strong>
           </div>
           <div style="display:flex; justify-content:space-between; padding:8px 0;">
-            <span style="color:var(--texto-tenue);">Venta Sugerido${p.margen_pct != null && p.margen_pct !== "" ? ` (margen propio ${p.margen_pct}%)` : ""}</span>
+            <span style="color:var(--texto-tenue);">Venta Sugerido</span>
             <strong style="color:var(--verde-stock);">$${fmt(redondearA50(ventaSugerido))}</strong>
           </div>
         `;
