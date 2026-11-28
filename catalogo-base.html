@@ -820,7 +820,16 @@
     <h2>Venta en curso <button onclick="cerrarVentaEnCurso()">✕</button></h2>
     <div id="lista-venta"></div>
     <div id="total-venta" style="font-size:1.15rem; font-weight:800; color:var(--verde-stock); text-align:right; margin:14px 0;"></div>
-    <button onclick="cerrarVentaEnCurso()" style="width:100%; background:var(--asfalto); color:var(--texto); border:1px dashed var(--metal-claro); padding:12px; border-radius:8px; font-weight:700; cursor:pointer; margin-bottom:10px;">➕ Agregar más productos</button>
+    <div style="background:var(--asfalto); border:1px solid var(--metal-claro); border-radius:8px; padding:12px; margin-bottom:10px;">
+      <div style="font-size:0.9rem; font-weight:700; color:var(--amarillo); margin-bottom:8px;">➕ Agregar producto que no esté cargado</div>
+      <input type="text" id="vc-manual-descripcion" placeholder="Producto (a mano)" style="width:100%; margin-bottom:8px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+      <div style="display:flex; gap:8px;">
+        <input type="number" id="vc-manual-cantidad" placeholder="Cant." value="1" min="1" style="width:70px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+        <input type="text" inputmode="numeric" id="vc-manual-precio" placeholder="Precio unitario $" oninput="formatearMonto(this)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+        <button onclick="agregarManualAVentaEnCurso()" style="background:var(--amarillo); color:#1a1a1a; border:none; font-weight:700; padding:8px 14px; border-radius:5px;">Agregar</button>
+      </div>
+    </div>
+    <button onclick="cerrarVentaEnCurso()" style="width:100%; background:var(--asfalto); color:var(--texto); border:1px dashed var(--metal-claro); padding:12px; border-radius:8px; font-weight:700; cursor:pointer; margin-bottom:10px;">🔍 Agregar más productos (buscar por código)</button>
     <button id="btn-cobrar-venta" onclick="cobrarVentaEnCurso()" style="width:100%; background:var(--naranja); color:#1a1a1a; border:none; font-weight:800; font-size:1.05rem; padding:14px; border-radius:8px; cursor:pointer; margin-bottom:10px;">💰 Cobrar</button>
     <button onclick="vaciarVentaEnCurso()" style="width:100%; background:none; color:var(--texto-tenue); border:1px solid var(--metal-claro); padding:10px; border-radius:8px; cursor:pointer;">Vaciar venta</button>
     <div id="estado-venta" style="text-align:center; font-size:0.85rem; color:var(--verde-stock); margin-top:10px;"></div>
@@ -3487,6 +3496,24 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
         aviso + '</div>';
     }).join("");
     totalDiv.textContent = "Total: $" + fmtVenta(total);
+  }
+
+  // Producto "a mano" dentro de la venta en curso: no descuenta stock y se cobra junto con los demás.
+  let contadorVentaManual = 0;
+  function agregarManualAVentaEnCurso() {
+    const desc = document.getElementById("vc-manual-descripcion").value.trim();
+    const cant = Math.max(1, parseInt(document.getElementById("vc-manual-cantidad").value) || 1);
+    const precio = valorSinPuntos(document.getElementById("vc-manual-precio"));
+    if (!desc) { alert("Escribí qué producto es."); return; }
+    if (isNaN(precio) || precio < 0) { alert("Ingresá el precio unitario."); return; }
+    const existente = VENTA_EN_CURSO.find(it => it.manual && it.descripcion.toLowerCase() === desc.toLowerCase() && it.precioUnitario === precio);
+    if (existente) existente.cantidad += cant;
+    else VENTA_EN_CURSO.push({ id: "manual-" + Date.now() + "-" + (++contadorVentaManual), codigo: "—", descripcion: desc, cantidad: cant, precioUnitario: precio, manual: true });
+    document.getElementById("vc-manual-descripcion").value = "";
+    document.getElementById("vc-manual-cantidad").value = "1";
+    document.getElementById("vc-manual-precio").value = "";
+    guardarVentaEnCurso();
+    renderVentaEnCurso();
   }
 
   function cambiarCantidadVenta(i, delta) {
