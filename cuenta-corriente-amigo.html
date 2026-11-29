@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Negocio | Cuenta Corriente de Clientes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --negro:#161616;
+    --amarillo:#F5C518;
+    --gris-claro:#f4f4f4;
+    --gris-borde:#dcdcdc;
+    --rojo:#c0392b;
+    --verde:#1e7e34;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI', Arial, sans-serif;
+    background:var(--gris-claro);
+    color:var(--negro);
+  }
+  header{
+    background:var(--negro);
+    color:var(--amarillo);
+    padding:14px 18px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  header h1{
+    font-size:1.15rem;
+    margin:0;
+    letter-spacing:.5px;
+  }
+  header h1 span{color:#fff;font-weight:400;}
+  #logoutBtn{
+    background:transparent;
+    border:1px solid var(--amarillo);
+    color:var(--amarillo);
+    padding:6px 12px;
+    border-radius:6px;
+    cursor:pointer;
+    font-size:.85rem;
+  }
+  main{max-width:900px;margin:0 auto;padding:16px;}
+
+  /* LOGIN */
+  #loginBox{
+    max-width:340px;margin:80px auto;background:#fff;padding:28px 24px;
+    border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.15);text-align:center;
+  }
+  #loginBox h2{margin-top:0;}
+  #loginBox input{
+    width:100%;padding:12px;font-size:1rem;border:1px solid var(--gris-borde);
+    border-radius:6px;margin-bottom:12px;
+  }
+  #loginBox button, .btn{
+    background:var(--negro);color:var(--amarillo);border:none;
+    padding:12px 18px;border-radius:6px;font-size:1rem;cursor:pointer;font-weight:600;
+  }
+  #loginError{color:var(--rojo);font-size:.85rem;min-height:18px;}
+
+  /* TABS */
+  .tabs{display:flex;gap:8px;margin-bottom:14px;}
+  .tab{
+    flex:1;text-align:center;padding:10px;background:#fff;border-radius:8px;
+    border:2px solid transparent;cursor:pointer;font-weight:600;color:#555;
+  }
+  .tab.active{border-color:var(--negro);color:var(--negro);background:var(--amarillo);}
+
+  .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+
+  label{display:block;font-size:.8rem;color:#555;margin:8px 0 4px;font-weight:600;}
+  input, select{
+    width:100%;padding:10px;border:1px solid var(--gris-borde);border-radius:6px;font-size:1rem;
+  }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+  @media(max-width:520px){.row3{grid-template-columns:1fr 1fr;}}
+
+  .saldoBox{
+    text-align:center;padding:14px;border-radius:8px;margin:10px 0;
+    background:var(--gris-claro);
+  }
+  .saldoBox .monto{font-size:1.8rem;font-weight:700;}
+  .saldoBox.deudor .monto{color:var(--rojo);}
+  .saldoBox.favor .monto{color:var(--verde);}
+
+  table{width:100%;border-collapse:collapse;font-size:.85rem;}
+  th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--gris-borde);}
+  th:first-child, td:first-child{text-align:left;}
+  th{background:var(--gris-claro);font-size:.75rem;color:#444;}
+  tr:hover{background:#fafafa;}
+  .obs{font-size:.75rem;color:#777;max-width:120px;white-space:normal;}
+  .miniBtn{
+    background:none;border:none;cursor:pointer;font-size:.9rem;padding:2px 4px;
+  }
+  .miniBtn.del{color:var(--rojo);}
+
+  #buscadorClientes{margin-bottom:10px;}
+  .clienteItem{
+    display:flex;justify-content:space-between;padding:12px 8px;border-bottom:1px solid var(--gris-borde);
+    cursor:pointer;
+  }
+  .clienteItem:hover{background:var(--gris-claro);}
+  .clienteItem .nombre{font-weight:600;}
+  .clienteItem .saldo.deudor{color:var(--rojo);font-weight:600;}
+  .clienteItem .saldo.favor{color:var(--verde);font-weight:600;}
+  .totalGeneral{
+    text-align:right;font-weight:700;padding:10px 8px;font-size:1rem;
+  }
+  #volverBtn{background:none;border:none;color:var(--negro);font-weight:600;cursor:pointer;padding:0 0 10px;font-size:.9rem;}
+  .hidden{display:none !important;}
+
+  /* PLANTILLA PARA EXPORTAR IMAGEN */
+  #plantillaExport{
+    position:fixed;left:-9999px;top:0;
+    width:680px;background:#fff;font-family:'Segoe UI', Arial, sans-serif;
+    padding:24px;
+  }
+  #plantillaExport .encabezado{
+    background:var(--negro);color:var(--amarillo);padding:16px 20px;border-radius:8px 8px 0 0;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  #plantillaExport .encabezado .marca{font-size:1.1rem;font-weight:700;}
+  #plantillaExport .encabezado .fecha{color:#ccc;font-size:.8rem;}
+  #plantillaExport .cuerpo{border:1px solid var(--gris-borde);border-top:none;padding:20px;border-radius:0 0 8px 8px;}
+  #plantillaExport .nombreCliente{font-size:1.3rem;font-weight:700;margin-bottom:4px;}
+  #plantillaExport .saldoResumen{
+    text-align:center;padding:16px;background:var(--gris-claro);border-radius:8px;margin:14px 0 18px;
+  }
+  #plantillaExport .saldoResumen .monto{font-size:2rem;font-weight:700;}
+  #plantillaExport table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  #plantillaExport th,#plantillaExport td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--gris-borde);}
+  #plantillaExport th:first-child,#plantillaExport td:first-child{text-align:left;}
+  #plantillaExport th{background:var(--gris-claro);font-size:.72rem;}
+  #plantillaExport .piePagina{margin-top:16px;text-align:center;color:#999;font-size:.72rem;}
+  .msg{font-size:.85rem;margin-top:6px;min-height:18px;}
+  .msg.ok{color:var(--verde);}
+  .msg.err{color:var(--rojo);}
+  small.hint{display:block;color:#888;font-size:.75rem;margin-top:-2px;margin-bottom:6px;}
+
+  .estGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+  .estBox{background:var(--gris-claro);border-radius:8px;padding:10px;}
+  .estBox small{display:block;color:#666;font-size:.75rem;}
+  .estBox b{font-size:1.05rem;}
+  .estRow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--gris-borde);font-size:.92rem;}
+  .estBar{display:flex;align-items:flex-end;gap:6px;height:130px;margin:10px 0 4px;}
+  .estBar div.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:.65rem;}
+  .estBar .b{width:100%;display:flex;gap:2px;align-items:flex-end;flex:1;}
+  .estBar .b span{flex:1;border-radius:3px 3px 0 0;min-height:2px;}
+  .estLeg{font-size:.75rem;color:#555;display:flex;gap:12px;justify-content:center;}
+</style>
+</head>
+<body>
+
+<div id="loginBox">
+  <h2>Mi Negocio</h2>
+  <p style="color:#666;font-size:.9rem;">Cuenta Corriente de Clientes</p>
+  <input type="password" id="passInput" placeholder="Contraseña" inputmode="text">
+  <button class="btn" onclick="intentarLogin()" style="width:100%;">Ingresar</button>
+  <div id="loginError"></div>
+  <div id="setupBox" class="hidden">
+    <p style="font-size:.85rem;color:#444;margin-bottom:8px;">Primera vez: elegí el nombre de tu negocio y una clave para entrar.</p>
+    <input type="text" id="setupNombre" placeholder="Nombre de tu negocio">
+    <input type="password" id="setupClave" placeholder="Elegí una clave">
+    <button class="btn" onclick="guardarSetup()" style="width:100%;">Guardar y entrar</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>MI NEGOCIO <span>| Cuenta Corriente</span></h1>
+    <button id="logoutBtn" onclick="cerrarSesion()">Salir</button>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <div class="tab active" id="modoClientesBtn" onclick="cambiarModo('clientes')">👥 Clientes</div>
+      <div class="tab" id="modoProveedoresBtn" onclick="cambiarModo('proveedores')">🏭 Proveedores</div>
+      <div class="tab" id="modoEstadisticasBtn" onclick="cambiarModo('estadisticas')">📊 Estadísticas</div>
+    </div>
+
+    <div id="seccionClientes">
+    <div class="tabs">
+      <div class="tab active" id="tabResumen" onclick="mostrarTab('resumen')">Clientes</div>
+      <div class="tab" id="tabCliente" onclick="mostrarTab('cliente')">Movimiento</div>
+    </div>
+
+    <!-- RESUMEN GENERAL -->
+    <div id="vistaResumen">
+      <div class="card">
+        <input type="text" id="buscadorClientes" placeholder="Buscar cliente..." oninput="renderListaClientes()">
+        <button class="btn" style="width:100%;margin-bottom:10px;" onclick="mostrarFormNuevoCliente()">+ Nuevo cliente</button>
+        <div id="formNuevoCliente" class="hidden">
+          <input type="text" id="nombreNuevoCliente" placeholder="Nombre del cliente">
+          <button class="btn" style="margin-top:8px;" onclick="crearCliente()">Guardar cliente</button>
+          <div id="msgNuevoCliente" class="msg"></div>
+        </div>
+        <div id="listaClientes"></div>
+        <div class="totalGeneral" id="totalGeneral"></div>
+        <div style="border-top:1px solid var(--gris-borde);margin-top:14px;padding-top:12px;">
+          <button class="btn" style="width:100%;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="exportarExcelClientes()">📊 Exportar Excel (clientes y saldos)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FICHA DE UN CLIENTE -->
+    <div id="vistaCliente" class="hidden">
+      <button id="volverBtn" onclick="mostrarTab('resumen')">&larr; Volver a clientes</button>
+      <div class="card">
+        <h2 id="nombreClienteActual" style="margin:0 0 6px;"></h2>
+        <div class="saldoBox" id="saldoActualBox">
+          <div style="font-size:.8rem;color:#666;">Saldo actual</div>
+          <div class="monto" id="saldoActualMonto">$0</div>
+        </div>
+        <button class="btn" style="width:100%;" onclick="exportarImagen()">📤 Compartir resumen (imagen)</button>
+        <button class="btn" style="width:100%;margin-top:8px;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="ajustarSaldoCliente()">⚙️ Ajustar saldo</button>
+        <button class="btn" style="width:100%;margin-top:8px;background:#fff;color:var(--rojo);border:1px solid var(--rojo);" onclick="borrarCliente()">🗑 Eliminar cliente</button>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Cargar movimiento</h3>
+        <label>Fecha</label>
+        <input type="date" id="mFecha">
+        <label>Venta</label>
+        <input type="text" inputmode="decimal" class="input-monto" id="mVenta" placeholder="$0" value="$0">
+        <div class="row3">
+          <div>
+            <label>Depósito</label>
+            <input type="text" inputmode="decimal" class="input-monto" id="mDeposito" placeholder="$0" value="$0">
+          </div>
+          <div>
+            <label>Cheque</label>
+            <input type="text" inputmode="decimal" class="input-monto" id="mCheque" placeholder="$0" value="$0">
+          </div>
+          <div>
+            <label>Echeq</label>
+            <input type="text" inputmode="decimal" class="input-monto" id="mEcheq" placeholder="$0" value="$0">
+          </div>
+        </div>
+        <label>Pago (efectivo)</label>
+        <input type="text" inputmode="decimal" class="input-monto" id="mPago" placeholder="$0" value="$0">
+        <label>Observaciones</label>
+        <input type="text" id="mObs" placeholder="(opcional)">
+        <button class="btn" style="width:100%;margin-top:14px;" onclick="guardarMovimiento()">Guardar movimiento</button>
+        <div id="msgMovimiento" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Historial</h3>
+        <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Venta</th><th>Dep.</th><th>Cheque</th><th>Echeq</th><th>Pago</th><th>Saldo</th><th>Obs.</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tablaHistorial"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+    </div>
+    <!-- FIN seccionClientes -->
+
+    <!-- ================= SECCIÓN PROVEEDORES ================= -->
+    <div id="seccionProveedores" class="hidden">
+      <div class="tabs">
+        <div class="tab active" id="tabResumenProv" onclick="mostrarTabProv('resumen')">Proveedores</div>
+        <div class="tab" id="tabProveedorProv" onclick="mostrarTabProv('proveedor')">Movimiento</div>
+      </div>
+
+      <!-- RESUMEN GENERAL PROVEEDORES -->
+      <div id="vistaResumenProv">
+        <div class="card">
+          <input type="text" id="buscadorProveedores" placeholder="Buscar proveedor..." oninput="renderListaProveedores()">
+          <button class="btn" style="width:100%;margin-bottom:10px;" onclick="mostrarFormNuevoProveedor()">+ Nuevo proveedor</button>
+          <div id="formNuevoProveedor" class="hidden">
+            <input type="text" id="nombreNuevoProveedor" placeholder="Nombre del proveedor">
+            <button class="btn" style="margin-top:8px;" onclick="crearProveedor()">Guardar proveedor</button>
+            <div id="msgNuevoProveedor" class="msg"></div>
+          </div>
+          <div id="listaProveedores"></div>
+          <div class="totalGeneral" id="totalGeneralProv"></div>
+          <div style="border-top:1px solid var(--gris-borde);margin-top:14px;padding-top:12px;">
+            <label style="margin-bottom:4px;">Valor dólar hoy (para ver deuda USD en pesos)</label>
+            <input type="text" inputmode="decimal" class="input-monto" id="valorDolarDisplay" value="$0">
+            <button class="btn" style="width:100%;margin-top:8px;" onclick="guardarValorDolar()">💾 Guardar este valor</button>
+            <small class="hint" id="valorDolarGuardadoInfo"></small>
+          </div>
+        </div>
+      </div>
+
+      <!-- FICHA DE UN PROVEEDOR -->
+      <div id="vistaProveedor" class="hidden">
+        <button id="volverBtnProv" onclick="mostrarTabProv('resumen')">&larr; Volver a proveedores</button>
+        <div class="card">
+          <h2 id="nombreProveedorActual" style="margin:0 0 6px;"></h2>
+          <div class="saldoBox" id="saldoActualBoxProv">
+            <div style="font-size:.8rem;color:#666;">Le debo (saldo actual)</div>
+            <div class="monto" id="saldoActualMontoProv">$0</div>
+            <div class="monto" id="saldoActualMontoProvUsd" style="font-size:1.3rem;margin-top:4px;"></div>
+          </div>
+          <button class="btn" style="width:100%;" onclick="exportarImagenProveedor()">📤 Compartir resumen (imagen)</button>
+          <button class="btn" style="width:100%;margin-top:8px;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="pagoCombinadoProveedor()">💵 Pago combinado (pesos + USD)</button>
+          <button class="btn" style="width:100%;margin-top:8px;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="ajustarSaldoProveedor()">⚙️ Ajustar saldo</button>
+          <button class="btn" style="width:100%;margin-top:8px;background:#fff;color:var(--rojo);border:1px solid var(--rojo);" onclick="borrarProveedor()">🗑 Eliminar proveedor</button>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Cargar factura / movimiento</h3>
+          <label>Fecha de factura</label>
+          <input type="date" id="pFecha">
+          <label>N° de factura (opcional)</label>
+          <input type="text" id="pNumeroFactura" placeholder="Ej: 0001-00012345">
+          <label>Moneda de esta compra</label>
+          <div class="row2">
+            <button type="button" class="btn" id="pMonedaArsBtn" style="background:var(--negro);color:var(--amarillo);" onclick="elegirMonedaMovimiento('ARS')">Pesos ($)</button>
+            <button type="button" class="btn" id="pMonedaUsdBtn" style="background:#fff;color:#555;border:1px solid var(--gris-borde);" onclick="elegirMonedaMovimiento('USD')">Dólares (US$)</button>
+          </div>
+          <label id="pCompraLabel" style="margin-top:10px;">Compra (monto de la factura)</label>
+          <input type="text" inputmode="decimal" class="input-monto" id="pCompra" placeholder="$0" value="$0">
+          <div id="pDolarWrap" class="hidden">
+            <label>Valor dólar (para convertir el pago a USD)</label>
+            <input type="text" inputmode="decimal" class="input-monto" id="pDolar" placeholder="$0" value="$0">
+            <small class="hint">Los pagos de abajo los cargás en pesos; se convierten a dólares con este valor.</small>
+          </div>
+          <div class="row3">
+            <div>
+              <label>Depósito</label>
+              <input type="text" inputmode="decimal" class="input-monto" id="pDeposito" placeholder="$0" value="$0">
+            </div>
+            <div>
+              <label>Cheque</label>
+              <input type="text" inputmode="decimal" class="input-monto" id="pCheque" placeholder="$0" value="$0">
+            </div>
+            <div>
+              <label>Echeq</label>
+              <input type="text" inputmode="decimal" class="input-monto" id="pEcheq" placeholder="$0" value="$0">
+            </div>
+          </div>
+          <label>Pago (efectivo)</label>
+          <input type="text" inputmode="decimal" class="input-monto" id="pPago" placeholder="$0" value="$0">
+          <label>Observaciones</label>
+          <input type="text" id="pObs" placeholder="(opcional)">
+          <button class="btn" style="width:100%;margin-top:14px;" onclick="guardarMovimientoProveedor()">Guardar movimiento</button>
+          <div id="msgMovimientoProv" class="msg"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Historial</h3>
+          <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th><th>N° Fact.</th><th>Compra</th><th>Dólar</th><th>Dep.</th><th>Cheque</th><th>Echeq</th><th>Pago</th><th>Saldo $</th><th>Saldo US$</th><th>Obs.</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="tablaHistorialProv"></tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- FIN seccionProveedores -->
+
+    <div id="seccionEstadisticas" class="hidden">
+      <div class="card">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn" onclick="cambiarMesEst(-1)">◀</button>
+          <input type="month" id="estMes" onchange="renderEstadisticas()" style="flex:1;padding:10px;font-size:1rem;border:1px solid var(--gris-borde);border-radius:6px;text-align:center;">
+          <button class="btn" onclick="cambiarMesEst(1)">▶</button>
+        </div>
+      </div>
+      <div id="estContenido"><div class="card">Cargando...</div></div>
+
+      <div class="card">
+        <h3 style="margin-bottom:6px;">💾 Copia de seguridad</h3>
+        <p style="font-size:.82rem;color:#555;margin-bottom:8px;">Tus datos se guardan en este teléfono/navegador. Descargá una copia seguido y guardala (WhatsApp, Drive, mail).</p>
+        <div id="avisoCopia" style="font-size:.82rem;margin-bottom:8px;"></div>
+        <button class="btn" style="width:100%;margin-bottom:8px;" onclick="descargarCopia()">⬇️ Descargar copia</button>
+        <button class="btn" style="width:100%;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="document.getElementById('archivoCopia').click()">⬆️ Restaurar desde una copia</button>
+        <input type="file" id="archivoCopia" accept=".json,application/json" class="hidden" onchange="restaurarCopia(event)">
+      </div>
+      <button class="btn" style="width:100%;" onclick="exportarExcelEstadisticas()">📥 Exportar estadísticas a Excel</button>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL EDITAR MOVIMIENTO (clientes y proveedores) -->
+<div id="modalEditar" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div class="card" style="max-width:420px;width:100%;max-height:90vh;overflow:auto;">
+    <h3 id="modalEditarTitulo" style="margin-top:0;">Editar movimiento</h3>
+    <label>Fecha</label>
+    <input type="date" id="eFecha">
+    <label id="eNumeroFacturaLabel" class="hidden">N° de factura</label>
+    <input type="text" id="eNumeroFactura" class="hidden" placeholder="Ej: 0001-00012345">
+    <label id="eMontoPrincipalLabel">Venta</label>
+    <input type="text" inputmode="decimal" class="input-monto" id="eMontoPrincipal" value="$0">
+    <div id="eDolarWrap" class="hidden">
+      <label>Valor dólar</label>
+      <input type="text" inputmode="decimal" class="input-monto" id="eDolar" value="$0">
+    </div>
+    <div class="row3">
+      <div>
+        <label>Depósito</label>
+        <input type="text" inputmode="decimal" class="input-monto" id="eDeposito" value="$0">
+      </div>
+      <div>
+        <label>Cheque</label>
+        <input type="text" inputmode="decimal" class="input-monto" id="eCheque" value="$0">
+      </div>
+      <div>
+        <label>Echeq</label>
+        <input type="text" inputmode="decimal" class="input-monto" id="eEcheq" value="$0">
+      </div>
+    </div>
+    <label>Pago (efectivo)</label>
+    <input type="text" inputmode="decimal" class="input-monto" id="ePago" value="$0">
+    <label>Observaciones</label>
+    <textarea id="eObs" rows="3" style="width:100%;padding:10px;border:1px solid var(--gris-borde);border-radius:6px;font-size:1rem;font-family:inherit;"></textarea>
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button class="btn" style="flex:1;" onclick="guardarEdicionMovimiento()">Guardar cambios</button>
+      <button class="btn" style="flex:1;background:#fff;color:#555;border:1px solid var(--gris-borde);" onclick="cerrarModalEditar()">Cancelar</button>
+    </div>
+    <div id="msgEdicion" class="msg"></div>
+  </div>
+</div>
+
+<!-- Plantilla oculta usada solo para generar la imagen -->
+<div id="plantillaExport">
+  <div class="encabezado">
+    <span class="marca">MI NEGOCIO</span>
+    <span class="fecha" id="expFecha"></span>
+  </div>
+  <div class="cuerpo">
+    <div class="nombreCliente" id="expNombre"></div>
+    <div class="saldoResumen">
+      <div style="font-size:.8rem;color:#666;">Saldo actual</div>
+      <div class="monto" id="expSaldo">$0</div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Fecha</th><th>Venta</th><th>Dep.</th><th>Cheque</th><th>Echeq</th><th>Pago</th><th>Saldo</th></tr>
+      </thead>
+      <tbody id="expTabla"></tbody>
+    </table>
+    <div class="piePagina">Resumen generado desde el sistema de cuenta corriente de Mi Negocio</div>
+  </div>
+</div>
+
+<!-- Plantilla oculta para exportar resumen de proveedor -->
+<div id="plantillaExportProv" style="position:fixed;left:-9999px;top:0;width:680px;background:#fff;font-family:'Segoe UI', Arial, sans-serif;padding:24px;">
+  <div class="encabezado" style="background:var(--negro);color:var(--amarillo);padding:16px 20px;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center;">
+    <span class="marca" style="font-size:1.1rem;font-weight:700;">MI NEGOCIO</span>
+    <span class="fecha" id="expFechaProv" style="color:#ccc;font-size:.8rem;"></span>
+  </div>
+  <div class="cuerpo" style="border:1px solid var(--gris-borde);border-top:none;padding:20px;border-radius:0 0 8px 8px;">
+    <div class="nombreCliente" id="expNombreProv" style="font-size:1.3rem;font-weight:700;margin-bottom:4px;"></div>
+    <div class="saldoResumen" style="text-align:center;padding:16px;background:var(--gris-claro);border-radius:8px;margin:14px 0 18px;">
+      <div style="font-size:.8rem;color:#666;">Saldo (le debo)</div>
+      <div class="monto" id="expSaldoProv" style="font-size:2rem;font-weight:700;">$0</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:.82rem;">
+      <thead>
+        <tr><th style="padding:8px 6px;text-align:left;background:var(--gris-claro);font-size:.72rem;">Fecha</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">N° Fact.</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">Compra</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">Dep.</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">Cheque</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">Echeq</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">Pago</th><th style="padding:8px 6px;text-align:right;background:var(--gris-claro);font-size:.72rem;">Saldo</th></tr>
+      </thead>
+      <tbody id="expTablaProv"></tbody>
+    </table>
+    <div style="margin-top:16px;text-align:center;color:#999;font-size:.72rem;">Resumen generado desde el sistema de cuenta corriente de Mi Negocio</div>
+  </div>
+</div>
+
+<script>
+/* ---------- CONFIG ---------- */
+/* ====== CONFIGURAR ====== */
+let NOMBRE_NEGOCIO = "MI NEGOCIO";
+let PASSWORD = "1234";
+let CONFIGURADO = false;
+try{ const c = JSON.parse(localStorage.getItem('cc_config')||'null'); if(c && c.nombre && c.clave){ NOMBRE_NEGOCIO=c.nombre; PASSWORD=c.clave; CONFIGURADO=true; } }catch(e){}
+/* ======================== */
+
+document.addEventListener("DOMContentLoaded",()=>{if(!CONFIGURADO){document.getElementById("setupBox").classList.remove("hidden");document.getElementById("passInput").classList.add("hidden");document.querySelector("#loginBox > button").classList.add("hidden");}document.title=NOMBRE_NEGOCIO+" | Cuenta Corriente";document.querySelectorAll("#loginBox h2, header h1, .marca").forEach(e=>{if(e.tagName==="H1"){e.firstChild.textContent=NOMBRE_NEGOCIO+" "}else{e.textContent=NOMBRE_NEGOCIO}})});
+
+/* ---------- ALMACENAMIENTO LOCAL (reemplaza a la base de datos) ---------- */
+const DB_KEY = 'cc_local_db_v1';
+const TABLAS = ['clientes','movimientos','proveedores','movimientos_proveedores'];
+const UNICOS = {clientes:'nombre', proveedores:'nombre'};
+const FK = {movimientos:['cliente_id','clientes'], movimientos_proveedores:['proveedor_id','proveedores']};
+function dbLeer(){
+  try{ const d = JSON.parse(localStorage.getItem(DB_KEY)||'{}'); TABLAS.forEach(t=>{ if(!Array.isArray(d[t])) d[t]=[]; }); return d; }
+  catch(e){ const d={}; TABLAS.forEach(t=>d[t]=[]); return d; }
+}
+function dbGuardar(d){ localStorage.setItem(DB_KEY, JSON.stringify(d)); }
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id'+Date.now()+Math.random().toString(16).slice(2)); }
+
+class Consulta{
+  constructor(t){ this.t=t; this.op='select'; this.cols=null; this.payload=null; this.filtros=[]; this.orden=[]; this.rango=null; this.uno=false; this.devolver=false; }
+  select(c){ if(this.op==='select') this.cols=c; else this.devolver=true; return this; }
+  insert(p){ this.op='insert'; this.payload=p; return this; }
+  update(p){ this.op='update'; this.payload=p; return this; }
+  delete(){ this.op='delete'; return this; }
+  eq(c,v){ this.filtros.push([c,v]); return this; }
+  order(c,o){ this.orden.push([c, !(o && o.ascending===false)]); return this; }
+  range(a,b){ this.rango=[a,b]; return this; }
+  single(){ this.uno=true; return this; }
+  then(ok,ko){ return Promise.resolve(this.ejecutar()).then(ok,ko); }
+  ejecutar(){
+    const d = dbLeer(), filas = d[this.t];
+    const coincide = f => this.filtros.every(([c,v])=>f[c]===v);
+    let res = [];
+    try{
+      if(this.op==='insert'){
+        const arr = Array.isArray(this.payload)?this.payload:[this.payload];
+        arr.forEach((p,i)=>{
+          const u = UNICOS[this.t];
+          if(u && filas.some(f=>String(f[u]).toLowerCase()===String(p[u]).toLowerCase())) throw new Error('Ya existe uno con ese nombre');
+          const nuevo = Object.assign({}, p, {id:uid(), created_at:new Date(Date.now()+i).toISOString()});
+          filas.push(nuevo); res.push(nuevo);
+        });
+      } else if(this.op==='update'){
+        filas.forEach(f=>{ if(coincide(f)){ Object.assign(f,this.payload); res.push(f);} });
+      } else if(this.op==='delete'){
+        d[this.t] = filas.filter(f=>!coincide(f));
+        TABLAS.forEach(t=>{ const fk=FK[t]; if(fk && fk[1]===this.t){ const ids=new Set(filas.filter(coincide).map(f=>f.id)); d[t]=d[t].filter(m=>!ids.has(m[fk[0]])); } });
+      } else {
+        res = filas.filter(coincide).slice();
+        this.orden.slice().reverse().forEach(([c,asc])=>{ res.sort((a,b)=> (a[c]>b[c]?1:a[c]<b[c]?-1:0)*(asc?1:-1)); });
+        if(this.rango) res = res.slice(this.rango[0], this.rango[1]+1);
+      }
+      if(this.op!=='select') dbGuardar(d);
+    }catch(e){ return {data:null, error:{message:e.message}}; }
+    if(this.op==='delete' || (this.op!=='select' && !this.devolver)) return {data:null, error:null};
+    return {data: this.uno ? (res[0]||null) : res, error:null};
+  }
+}
+const sb = { from: t => new Consulta(t) };
+
+/* ---------- COPIA DE SEGURIDAD ---------- */
+function guardarSetup(){
+  const n = document.getElementById('setupNombre').value.trim();
+  const c = document.getElementById('setupClave').value;
+  if(!n || c.length<3){ document.getElementById('loginError').textContent='Poné un nombre y una clave de al menos 3 letras o números'; return; }
+  localStorage.setItem('cc_config', JSON.stringify({nombre:n, clave:c}));
+  location.reload();
+}
+function descargarCopia(){
+  const blob = new Blob([JSON.stringify(dbLeer())], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'copia_cuenta_corriente_'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  localStorage.setItem('cc_ultima_copia', new Date().toISOString());
+  avisoCopia();
+}
+function restaurarCopia(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const d = JSON.parse(r.result);
+      if(!TABLAS.every(t=>Array.isArray(d[t]))) throw new Error('x');
+      if(!confirm('Esto REEMPLAZA todos los datos actuales por los de la copia. ¿Seguro?')) return;
+      dbGuardar(d); alert('Copia restaurada'); location.reload();
+    }catch(e){ alert('El archivo no es una copia válida'); }
+  };
+  r.readAsText(f);
+}
+function avisoCopia(){
+  const el = document.getElementById('avisoCopia'); if(!el) return;
+  const u = localStorage.getItem('cc_ultima_copia');
+  const dias = u ? Math.floor((Date.now()-new Date(u))/86400000) : null;
+  el.textContent = u ? (dias===0 ? 'Última copia: hoy' : 'Última copia: hace '+dias+' días') : 'Todavía no hiciste ninguna copia de seguridad';
+  el.style.color = (dias===null || dias>7) ? 'var(--rojo)' : '#666';
+}
+
+
+let clientes = [];       // [{id, nombre, saldo}]
+let clienteActualId = null;
+let movimientosCliente = [];
+
+let proveedores = [];
+let proveedorActualId = null;
+let movimientosProveedor = [];
+
+let edicionActual = {id:null, tipo:null}; // tipo: 'cliente' | 'proveedor'
+let monedaMovimientoActual = 'ARS'; // moneda elegida para el movimiento que se está por cargar
+
+/* ---------- CAMBIO DE MODO (Clientes / Proveedores) ---------- */
+function cambiarModo(modo){
+  document.getElementById('seccionClientes').classList.toggle('hidden', modo !== 'clientes');
+  document.getElementById('seccionProveedores').classList.toggle('hidden', modo !== 'proveedores');
+  document.getElementById('modoClientesBtn').classList.toggle('active', modo === 'clientes');
+  document.getElementById('modoProveedoresBtn').classList.toggle('active', modo === 'proveedores');
+  document.getElementById('seccionEstadisticas').classList.toggle('hidden', modo !== 'estadisticas');
+  document.getElementById('modoEstadisticasBtn').classList.toggle('active', modo === 'estadisticas');
+  if(modo === 'proveedores') cargarProveedores();
+  if(modo === 'estadisticas'){ abrirEstadisticas(); avisoCopia(); }
+}
+
+
+/* ---------- ESTADÍSTICAS MENSUALES ---------- */
+let estClientes = [], estProveedores = [], estNomCli = {}, estNomProv = {}, estAbierto = null;
+
+async function traerTodo(tabla, columnas){
+  let todo = [], desde = 0;
+  while(true){
+    const {data, error} = await sb.from(tabla).select(columnas).range(desde, desde+999);
+    if(error) throw error;
+    todo = todo.concat(data);
+    if(data.length < 1000) break;
+    desde += 1000;
+  }
+  return todo;
+}
+
+async function abrirEstadisticas(){
+  const inp = document.getElementById('estMes');
+  if(!inp.value){ const h=new Date(); inp.value = h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0'); }
+  document.getElementById('estContenido').innerHTML = '<div class="card">Cargando...</div>';
+  try{
+    const cl = await traerTodo('clientes','id,nombre'); estNomCli = {}; cl.forEach(c=>estNomCli[c.id]=c.nombre);
+    const pv = await traerTodo('proveedores','id,nombre'); estNomProv = {}; pv.forEach(c=>estNomProv[c.id]=c.nombre);
+    estClientes = await traerTodo('movimientos','cliente_id,fecha,venta,deposito,cheque,echeq,pago,observaciones');
+    estProveedores = await traerTodo('movimientos_proveedores','proveedor_id,fecha_factura,compra,deposito,cheque,echeq,pago,observaciones,moneda,dolar');
+    renderEstadisticas();
+  }catch(e){
+    document.getElementById('estContenido').innerHTML = '<div class="card" style="color:var(--rojo)">No se pudieron cargar los datos: '+(e.message||e)+'</div>';
+  }
+}
+
+function cambiarMesEst(d){
+  estAbierto = null;
+  const [a,m] = document.getElementById('estMes').value.split('-').map(Number);
+  const f = new Date(a, m-1+d, 1);
+  document.getElementById('estMes').value = f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0');
+  renderEstadisticas();
+}
+
+function esEspecial(o){ o=(o||'').toLowerCase(); return o.includes('saldo inicial') || o.includes('ajuste'); }
+
+// Devuelve totales de un mes 'YYYY-MM'
+function totalesMes(mes){
+  const t = {ventas:0, dep:0, chq:0, ech:0, efe:0, cobrado:0, movs:0,
+             compraArs:0, compraUsd:0, pagoProv:0, pagoProvUsdEq:0, ajustes:0};
+  estClientes.forEach(m=>{
+    if(!m.fecha || m.fecha.slice(0,7)!==mes) return;
+    if(esEspecial(m.observaciones)){ t.ajustes += (Number(m.venta)||0) - (Number(m.deposito)||0)-(Number(m.cheque)||0)-(Number(m.echeq)||0)-(Number(m.pago)||0); return; }
+    t.ventas += Number(m.venta)||0;
+    t.dep += Number(m.deposito)||0; t.chq += Number(m.cheque)||0;
+    t.ech += Number(m.echeq)||0;  t.efe += Number(m.pago)||0;
+    t.movs++;
+  });
+  t.cobrado = t.dep+t.chq+t.ech+t.efe;
+  estProveedores.forEach(m=>{
+    if(!m.fecha_factura || m.fecha_factura.slice(0,7)!==mes) return;
+    if(esEspecial(m.observaciones)) return;
+    if(m.moneda==='USD') t.compraUsd += Number(m.compra)||0; else t.compraArs += Number(m.compra)||0;
+    t.pagoProv += (Number(m.deposito)||0)+(Number(m.cheque)||0)+(Number(m.echeq)||0)+(Number(m.pago)||0);
+  });
+  return t;
+}
+
+function mesesUltimos(mesFin, n){
+  const [a,m] = mesFin.split('-').map(Number), r=[];
+  for(let i=n-1;i>=0;i--){ const f=new Date(a,m-1-i,1); r.push(f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0')); }
+  return r;
+}
+const NOMBRES_MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function nombreMes(k){ const [a,m]=k.split('-'); return NOMBRES_MES[m-1]+' '+a.slice(2); }
+
+
+const EST_CAMPOS = {venta:'Ventas', deposito:'Depósitos', cheque:'Cheques', echeq:'Echeq', pago:'Efectivo'};
+function toggleDetalle(c){ estAbierto = (estAbierto===c) ? null : c; renderEstadisticas(); }
+
+function detalleHTML(campo, mes){
+  if(estAbierto!==campo) return '';
+  let items = [];
+  if(campo==='compra' || campo==='pagoProv'){
+    estProveedores.forEach(m=>{
+      if(!m.fecha_factura || m.fecha_factura.slice(0,7)!==mes || esEspecial(m.observaciones)) return;
+      const v = campo==='compra' ? (Number(m.compra)||0)
+        : (Number(m.deposito)||0)+(Number(m.cheque)||0)+(Number(m.echeq)||0)+(Number(m.pago)||0);
+      if(!v) return;
+      items.push({f:m.fecha_factura, n:estNomProv[m.proveedor_id]||'?', v, usd:(campo==='compra'&&m.moneda==='USD'), o:m.observaciones});
+    });
+  } else {
+    estClientes.forEach(m=>{
+      if(!m.fecha || m.fecha.slice(0,7)!==mes || esEspecial(m.observaciones)) return;
+      const v = Number(m[campo])||0; if(!v) return;
+      items.push({f:m.fecha, n:estNomCli[m.cliente_id]||'?', v, o:m.observaciones});
+    });
+  }
+  if(!items.length) return '<div style="padding:8px;color:#666;font-size:.85rem;">Sin movimientos este mes.</div>';
+  // agrupar por nombre
+  const por = {};
+  items.forEach(i=>{ (por[i.n]=por[i.n]||{t:0,l:[]}); por[i.n].t+=i.v; por[i.n].l.push(i); });
+  const fmt = i => i.usd ? formatoDolar(i.v) : formatoMoneda(i.v);
+  const html = Object.keys(por).sort((a,b)=>por[b].t-por[a].t).map(n=>{
+    const g = por[n];
+    const det = g.l.sort((a,b)=>a.f<b.f?-1:1).map(i=>`<div style="font-size:.78rem;color:#555;padding-left:10px;">${i.f.split('-').reverse().join('/')} · ${fmt(i)}${i.o?' · '+String(i.o).replace(/</g,'&lt;'):''}</div>`).join('');
+    const tot = g.l[0].usd ? formatoDolar(g.t) : formatoMoneda(g.t);
+    return `<div style="padding:5px 0;border-bottom:1px dashed var(--gris-borde);"><div style="display:flex;justify-content:space-between;"><b style="font-size:.88rem;">${n}</b><b style="font-size:.88rem;">${tot}</b></div>${det}</div>`;
+  }).join('');
+  return `<div style="background:var(--gris-claro);border-radius:8px;padding:8px;margin:4px 0 8px;">${html}</div>`;
+}
+
+function renderEstadisticas(){
+  const mes = document.getElementById('estMes').value;
+  if(!mes) return;
+  const t = totalesMes(mes);
+  const pct = t.ventas>0 ? Math.round(t.cobrado/t.ventas*100) : 0;
+  const hist = mesesUltimos(mes,6).map(k=>({k, ...totalesMes(k)}));
+  const max = Math.max(1, ...hist.map(h=>Math.max(h.ventas,h.cobrado)));
+
+  let barras = hist.map(h=>`
+    <div class="col"><div class="b">
+      <span style="background:var(--negro);height:${h.ventas/max*100}%" title="Ventas ${formatoMoneda(h.ventas)}"></span>
+      <span style="background:var(--amarillo);height:${h.cobrado/max*100}%" title="Cobrado ${formatoMoneda(h.cobrado)}"></span>
+    </div>${nombreMes(h.k)}</div>`).join('');
+
+  let filas = hist.slice().reverse().map(h=>`
+    <div class="estRow"><span>${nombreMes(h.k)}</span><span>Vendido ${formatoMoneda(h.ventas)} · Cobrado ${formatoMoneda(h.cobrado)}</span></div>`).join('');
+
+  document.getElementById('estContenido').innerHTML = `
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Clientes — ${nombreMes(mes)}</h3>
+      <div class="estGrid">
+        <div class="estBox" style="cursor:pointer;" onclick="toggleDetalle('venta')"><small>Ventas ▾</small><b>${formatoMoneda(t.ventas)}</b></div>
+        <div class="estBox"><small>Cobrado total</small><b>${formatoMoneda(t.cobrado)}</b></div>
+        <div class="estBox"><small>Diferencia (cuenta corriente)</small><b>${formatoMoneda(t.ventas-t.cobrado)}</b></div>
+        <div class="estBox"><small>Cobrado sobre vendido</small><b>${pct}%</b></div>
+      </div>
+      <div class="estRow" style="cursor:pointer;" onclick="toggleDetalle('deposito')"><span>🏦 Depósitos ▾</span><b>${formatoMoneda(t.dep)}</b></div>${detalleHTML('deposito',mes)}
+      <div class="estRow" style="cursor:pointer;" onclick="toggleDetalle('cheque')"><span>📄 Cheques ▾</span><b>${formatoMoneda(t.chq)}</b></div>${detalleHTML('cheque',mes)}
+      <div class="estRow" style="cursor:pointer;" onclick="toggleDetalle('echeq')"><span>💻 Echeq ▾</span><b>${formatoMoneda(t.ech)}</b></div>${detalleHTML('echeq',mes)}
+      <div class="estRow" style="cursor:pointer;" onclick="toggleDetalle('pago')"><span>💵 Efectivo ▾</span><b>${formatoMoneda(t.efe)}</b></div>${detalleHTML('pago',mes)}
+      ${detalleHTML('venta',mes)}
+      <div class="estRow"><span>Movimientos cargados</span><b>${t.movs}</b></div>
+      ${t.ajustes? `<div class="estRow"><span>Ajustes de saldo / saldos iniciales (no cuentan)</span><b>${formatoMoneda(t.ajustes)}</b></div>`:''}
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Proveedores — ${nombreMes(mes)}</h3>
+      <div class="estGrid">
+        <div class="estBox" style="cursor:pointer;" onclick="toggleDetalle('compra')"><small>Compras (detalle) ▾</small><b>Ver</b></div>
+        <div class="estBox"><small>Compras en pesos</small><b>${formatoMoneda(t.compraArs)}</b></div>
+        <div class="estBox"><small>Compras en USD</small><b>${formatoDolar(t.compraUsd)}</b></div>
+        <div class="estBox" style="grid-column:span 2;cursor:pointer;" onclick="toggleDetalle('pagoProv')"><small>Pagado a proveedores (en pesos) ▾</small><b>${formatoMoneda(t.pagoProv)}</b></div>
+      </div>
+      ${detalleHTML('compra',mes)}${detalleHTML('pagoProv',mes)}
+    </div>
+    <div class="card">
+      <h3>Últimos 6 meses</h3>
+      <div class="estBar">${barras}</div>
+      <div class="estLeg"><span>■ Ventas</span><span style="color:#b8920a">■ Cobrado</span></div>
+      <div style="margin-top:10px;">${filas}</div>
+    </div>`;
+}
+
+function exportarExcelEstadisticas(){
+  if(typeof XLSX==='undefined'){ alert('No cargó la librería de Excel. Revisá internet.'); return; }
+  const mes = document.getElementById('estMes').value;
+  const meses = mesesUltimos(mes,12);
+  const filas = [['Mes','Ventas','Depósitos','Cheques','Echeq','Efectivo','Total cobrado','Diferencia','Compras ARS','Compras USD','Pagado a proveedores (ARS)']];
+  meses.forEach(k=>{ const t=totalesMes(k);
+    filas.push([nombreMes(k),t.ventas,t.dep,t.chq,t.ech,t.efe,t.cobrado,t.ventas-t.cobrado,t.compraArs,t.compraUsd,t.pagoProv]); });
+  const ws = XLSX.utils.aoa_to_sheet(filas);
+  ws['!cols'] = filas[0].map(()=>({wch:16}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Estadisticas');
+  XLSX.writeFile(wb, 'Estadisticas_'+mes+'.xlsx');
+}
+
+/* ---------- LOGIN ---------- */
+function intentarLogin(){
+  const val = document.getElementById('passInput').value;
+  if(val === PASSWORD){
+    document.getElementById('loginBox').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('mFecha').valueAsDate = new Date();
+    document.getElementById('pFecha').valueAsDate = new Date();
+    cargarValorDolarGuardado();
+    cargarClientes();
+  } else {
+    document.getElementById('loginError').textContent = "Contraseña incorrecta";
+  }
+}
+function cerrarSesion(){
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('loginBox').classList.remove('hidden');
+  document.getElementById('passInput').value = '';
+}
+
+/* ---------- FORMATO ---------- */
+function formatoMoneda(n){
+  n = Number(n) || 0;
+  return "$" + n.toLocaleString('es-AR', {minimumFractionDigits:0, maximumFractionDigits:0});
+}
+
+function formatoDolar(n){
+  n = Number(n) || 0;
+  return "US$" + n.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+/* Convierte "$1.234.567,89" -> 1234567.89 */
+function parsearMoneda(texto){
+  if(!texto) return 0;
+  const limpio = texto.replace(/\$/g,'').replace(/\./g,'').replace(',', '.');
+  return parseFloat(limpio) || 0;
+}
+
+/* Campo de monto controlado tecla por tecla: sin ambigüedad entre punto de miles y coma decimal.
+   Los dígitos van a la parte entera hasta que se aprueta "," o "." (cualquiera de las dos),
+   momento en que arrancan los centavos (máx. 2 dígitos). */
+function attachMoneyInput(input){
+  input.dataset.intPart = '';
+  input.dataset.decPart = '';
+  input.dataset.hasDec = 'false';
+  input.value = '$0';
+  const render = () => {
+    const intFormateado = (input.dataset.intPart || '').replace(/\B(?=(\d{3})+(?!\d))/g, '.') || '0';
+    let display = '$' + intFormateado;
+    if(input.dataset.hasDec === 'true') display += ',' + (input.dataset.decPart || '');
+    input.value = display;
+  };
+  input.addEventListener('beforeinput', (e)=>{
+    e.preventDefault();
+    let intPart = input.dataset.intPart;
+    let decPart = input.dataset.decPart;
+    let hasDec = input.dataset.hasDec === 'true';
+    if(e.inputType === 'insertText' || e.inputType === 'insertFromPaste'){
+      for(const ch of (e.data || '')){
+        if(/\d/.test(ch)){
+          if(hasDec){ if(decPart.length < 2) decPart += ch; }
+          else { intPart += ch; }
+        } else if(ch === ',' || ch === '.'){
+          hasDec = true;
+        }
+      }
+    } else if(e.inputType === 'deleteContentBackward'){
+      if(hasDec){
+        if(decPart.length > 0) decPart = decPart.slice(0,-1);
+        else hasDec = false;
+      } else {
+        intPart = intPart.slice(0,-1);
+      }
+    }
+    intPart = intPart.replace(/^0+(?=\d)/,'');
+    input.dataset.intPart = intPart;
+    input.dataset.decPart = decPart;
+    input.dataset.hasDec = hasDec ? 'true' : 'false';
+    render();
+  });
+}
+
+function resetInputMonto(id){
+  const input = document.getElementById(id);
+  input.dataset.intPart = '';
+  input.dataset.decPart = '';
+  input.dataset.hasDec = 'false';
+  input.value = '$0';
+}
+
+document.querySelectorAll('.input-monto').forEach(attachMoneyInput);
+document.getElementById('valorDolarDisplay').addEventListener('input', ()=>{
+  renderListaProveedores();
+  if(proveedorActualId) cargarMovimientosProveedor(proveedorActualId);
+});
+
+/* ---------- VALOR DÓLAR GUARDADO (para no tener que escribirlo cada vez) ---------- */
+function cargarValorDolarGuardado(){
+  const guardado = localStorage.getItem('cc_valorDolar');
+  const info = document.getElementById('valorDolarGuardadoInfo');
+  if(guardado){
+    setMoneyInputValue('valorDolarDisplay', parseFloat(guardado));
+    info.textContent = 'Guardado: ' + formatoMoneda(parseFloat(guardado));
+  } else {
+    info.textContent = 'Todavía no guardaste ningún valor.';
+  }
+}
+
+function guardarValorDolar(){
+  const nuevo = parsearMoneda(document.getElementById('valorDolarDisplay').value);
+  const guardadoAntes = localStorage.getItem('cc_valorDolar');
+  if(guardadoAntes && parseFloat(guardadoAntes) !== nuevo){
+    const ok = confirm(`Ya tenías guardado ${formatoMoneda(parseFloat(guardadoAntes))}.\n¿Reemplazarlo por ${formatoMoneda(nuevo)}?`);
+    if(!ok) return;
+  }
+  localStorage.setItem('cc_valorDolar', String(nuevo));
+  document.getElementById('valorDolarGuardadoInfo').textContent = 'Guardado: ' + formatoMoneda(nuevo);
+  renderListaProveedores();
+  if(proveedorActualId) cargarMovimientosProveedor(proveedorActualId);
+}
+
+/* ---------- TABS ---------- */
+function mostrarTab(cual){
+  document.getElementById('tabResumen').classList.toggle('active', cual==='resumen');
+  document.getElementById('tabCliente').classList.toggle('active', cual==='cliente');
+  document.getElementById('vistaResumen').classList.toggle('hidden', cual!=='resumen');
+  document.getElementById('vistaCliente').classList.toggle('hidden', cual!=='cliente');
+  if(cual==='resumen') cargarClientes();
+}
+
+/* ---------- CLIENTES: cargar y listar ---------- */
+async function cargarClientes(){
+  const {data: listaClientes, error: e1} = await sb.from('clientes').select('id,nombre').order('nombre');
+  if(e1){ console.error(e1); return; }
+
+  const {data: movs, error: e2} = await sb.from('movimientos').select('cliente_id,fecha,created_at,saldo').order('fecha',{ascending:true}).order('created_at',{ascending:true});
+  if(e2){ console.error(e2); return; }
+
+  // último saldo por cliente
+  const ultimoSaldo = {};
+  (movs||[]).forEach(m=>{ ultimoSaldo[m.cliente_id] = m.saldo; });
+
+  clientes = (listaClientes||[]).map(c=>({
+    id:c.id, nombre:c.nombre, saldo: ultimoSaldo[c.id] ?? 0
+  }));
+
+  renderListaClientes();
+}
+
+function renderListaClientes(){
+  const filtro = (document.getElementById('buscadorClientes').value||'').toLowerCase();
+  const cont = document.getElementById('listaClientes');
+  cont.innerHTML = '';
+  let total = 0;
+  clientes
+    .filter(c=>c.nombre.toLowerCase().includes(filtro))
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre))
+    .forEach(c=>{
+      total += Number(c.saldo)||0;
+      const div = document.createElement('div');
+      div.className = 'clienteItem';
+      const claseSaldo = c.saldo > 0 ? 'deudor' : (c.saldo < 0 ? 'favor' : '');
+      div.innerHTML = `<span class="nombre">${c.nombre}</span><span class="saldo ${claseSaldo}">${formatoMoneda(c.saldo)}</span>`;
+      div.onclick = () => abrirCliente(c.id);
+      cont.appendChild(div);
+    });
+  document.getElementById('totalGeneral').textContent = "Total: " + formatoMoneda(total);
+}
+
+function mostrarFormNuevoCliente(){
+  document.getElementById('formNuevoCliente').classList.toggle('hidden');
+}
+async function crearCliente(){
+  const nombre = document.getElementById('nombreNuevoCliente').value.trim();
+  const msg = document.getElementById('msgNuevoCliente');
+  if(!nombre){ msg.textContent="Escribí un nombre"; msg.className="msg err"; return; }
+  const {data, error} = await sb.from('clientes').insert({nombre}).select().single();
+  if(error){ msg.textContent = "Error: " + error.message; msg.className="msg err"; return; }
+  msg.textContent = "Cliente creado"; msg.className="msg ok";
+  document.getElementById('nombreNuevoCliente').value='';
+  await cargarClientes();
+  abrirCliente(data.id);
+}
+
+/* ---------- FICHA DE CLIENTE ---------- */
+async function abrirCliente(id){
+  clienteActualId = id;
+  const c = clientes.find(x=>x.id===id);
+  document.getElementById('nombreClienteActual').textContent = c ? c.nombre : '';
+  mostrarTab('cliente');
+  await cargarMovimientosCliente(id);
+}
+
+async function cargarMovimientosCliente(id){
+  const {data, error} = await sb.from('movimientos')
+    .select('*')
+    .eq('cliente_id', id)
+    .order('fecha',{ascending:false})
+    .order('created_at',{ascending:false});
+  if(error){ console.error(error); return; }
+  movimientosCliente = data || [];
+  renderHistorial();
+  const saldoActual = movimientosCliente.length ? movimientosCliente[0].saldo : 0;
+  const box = document.getElementById('saldoActualBox');
+  box.className = 'saldoBox ' + (saldoActual>0?'deudor':(saldoActual<0?'favor':''));
+  document.getElementById('saldoActualMonto').textContent = formatoMoneda(saldoActual);
+}
+
+function renderHistorial(){
+  const tbody = document.getElementById('tablaHistorial');
+  tbody.innerHTML = '';
+  movimientosCliente.forEach(m=>{
+    const tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    const fechaFmt = new Date(m.fecha+'T00:00:00').toLocaleDateString('es-AR');
+    tr.innerHTML = `
+      <td>${fechaFmt}</td>
+      <td>${formatoMoneda(m.venta)}</td>
+      <td>${formatoMoneda(m.deposito)}</td>
+      <td>${formatoMoneda(m.cheque)}</td>
+      <td>${formatoMoneda(m.echeq)}</td>
+      <td>${formatoMoneda(m.pago)}</td>
+      <td>${formatoMoneda(m.saldo)}</td>
+      <td class="obs">${m.observaciones||''}</td>
+      <td><button class="miniBtn del" onclick="event.stopPropagation(); borrarMovimiento('${m.id}')">🗑</button></td>
+    `;
+    tr.onclick = () => abrirEdicionCliente(m.id);
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------- GUARDAR MOVIMIENTO ---------- */
+async function guardarMovimiento(){
+  const msg = document.getElementById('msgMovimiento');
+  if(!clienteActualId){ return; }
+  const fecha = document.getElementById('mFecha').value;
+  const venta = parsearMoneda(document.getElementById('mVenta').value);
+  const deposito = parsearMoneda(document.getElementById('mDeposito').value);
+  const cheque = parsearMoneda(document.getElementById('mCheque').value);
+  const echeq = parsearMoneda(document.getElementById('mEcheq').value);
+  const pago = parsearMoneda(document.getElementById('mPago').value);
+  const observaciones = document.getElementById('mObs').value.trim();
+
+  if(!fecha){ msg.textContent="Elegí una fecha"; msg.className="msg err"; return; }
+
+  const saldoAnterior = movimientosCliente.length ? movimientosCliente[0].saldo : 0;
+  const saldoNuevo = saldoAnterior + venta - (deposito + cheque + echeq + pago);
+
+  const {error} = await sb.from('movimientos').insert({
+    cliente_id: clienteActualId, fecha, venta, deposito, cheque, echeq, pago,
+    observaciones, saldo: saldoNuevo
+  });
+  if(error){ msg.textContent = "Error: " + error.message; msg.className="msg err"; return; }
+
+  msg.textContent = "Movimiento guardado"; msg.className = "msg ok";
+  ['mVenta','mDeposito','mCheque','mEcheq','mPago'].forEach(id=>resetInputMonto(id));
+  document.getElementById('mObs').value = '';
+  document.getElementById('mFecha').valueAsDate = new Date();
+
+  await recalcularSaldos(clienteActualId);
+  await cargarMovimientosCliente(clienteActualId);
+  await cargarClientes();
+}
+
+/* ---------- BORRAR MOVIMIENTO (y recalcular saldos posteriores) ---------- */
+async function borrarMovimiento(id){
+  if(!confirm('¿Borrar este movimiento? Los saldos posteriores del cliente se recalculan automáticamente.')) return;
+  const {error} = await sb.from('movimientos').delete().eq('id', id);
+  if(error){ alert('Error al borrar: ' + error.message); return; }
+  await recalcularSaldos(clienteActualId);
+  await cargarMovimientosCliente(clienteActualId);
+  await cargarClientes();
+}
+
+/* ---------- BORRAR CLIENTE (y todo su historial) ---------- */
+async function borrarCliente(){
+  const c = clientes.find(x=>x.id===clienteActualId);
+  if(!c) return;
+  const confirmacion = prompt(`Esto borra a "${c.nombre}" y TODO su historial para siempre. No se puede deshacer.\n\nPara confirmar, escribí el nombre exacto del cliente:`);
+  if(confirmacion === null) return;
+  if(confirmacion.trim().toUpperCase() !== c.nombre.trim().toUpperCase()){
+    alert('El nombre no coincide. No se borró nada.');
+    return;
+  }
+
+  const {error: e1} = await sb.from('movimientos').delete().eq('cliente_id', clienteActualId);
+  if(e1){ alert('Error al borrar movimientos: ' + e1.message); return; }
+
+  const {error: e2} = await sb.from('clientes').delete().eq('id', clienteActualId);
+  if(e2){ alert('Error al borrar cliente: ' + e2.message); return; }
+
+  clienteActualId = null;
+  await cargarClientes();
+  mostrarTab('resumen');
+}
+
+/* ---------- EXPORTAR / COMPARTIR IMAGEN ---------- */
+async function exportarImagen(){
+  const c = clientes.find(x=>x.id===clienteActualId);
+  if(!c || !movimientosCliente.length){
+    alert('Este cliente todavía no tiene movimientos cargados.');
+    return;
+  }
+
+  document.getElementById('expFecha').textContent = new Date().toLocaleDateString('es-AR');
+  document.getElementById('expNombre').textContent = c.nombre;
+  const saldoActual = movimientosCliente[0].saldo;
+  const expSaldoEl = document.getElementById('expSaldo');
+  expSaldoEl.textContent = formatoMoneda(saldoActual);
+  expSaldoEl.style.color = saldoActual > 0 ? '#c0392b' : (saldoActual < 0 ? '#1e7e34' : '#161616');
+
+  const tbody = document.getElementById('expTabla');
+  tbody.innerHTML = '';
+  // orden cronológico (más viejo arriba) para que se lea como un extracto
+  [...movimientosCliente].reverse().forEach(m=>{
+    const fechaFmt = new Date(m.fecha+'T00:00:00').toLocaleDateString('es-AR');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${fechaFmt}</td>
+      <td>${formatoMoneda(m.venta)}</td>
+      <td>${formatoMoneda(m.deposito)}</td>
+      <td>${formatoMoneda(m.cheque)}</td>
+      <td>${formatoMoneda(m.echeq)}</td>
+      <td>${formatoMoneda(m.pago)}</td>
+      <td>${formatoMoneda(m.saldo)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const plantilla = document.getElementById('plantillaExport');
+  const canvas = await html2canvas(plantilla, {scale:2, backgroundColor:'#ffffff'});
+
+  canvas.toBlob(async (blob)=>{
+    const nombreArchivo = `cuenta_corriente_${c.nombre.replace(/\s+/g,'_')}.png`;
+    const file = new File([blob], nombreArchivo, {type:'image/png'});
+
+    // En el celu, intenta abrir directamente el menú de compartir (WhatsApp, etc.)
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file], title:'Cuenta corriente - '+c.nombre});
+        return;
+      }catch(e){ /* si cancela el share, no hacemos nada más */ return; }
+    }
+
+    // Si no soporta compartir (ej. en PC), descarga la imagen normal
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nombreArchivo;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 'image/png');
+}
+
+async function recalcularSaldos(clienteId){
+  const {data, error} = await sb.from('movimientos')
+    .select('*')
+    .eq('cliente_id', clienteId)
+    .order('fecha',{ascending:true})
+    .order('created_at',{ascending:true});
+  if(error || !data) return;
+  let saldo = 0;
+  for(const m of data){
+    saldo = saldo + Number(m.venta) - (Number(m.deposito)+Number(m.cheque)+Number(m.echeq)+Number(m.pago));
+    if(saldo !== m.saldo){
+      await sb.from('movimientos').update({saldo}).eq('id', m.id);
+    }
+  }
+}
+
+/* ================= PROVEEDORES ================= */
+
+function mostrarTabProv(cual){
+  document.getElementById('tabResumenProv').classList.toggle('active', cual==='resumen');
+  document.getElementById('tabProveedorProv').classList.toggle('active', cual==='proveedor');
+  document.getElementById('vistaResumenProv').classList.toggle('hidden', cual!=='resumen');
+  document.getElementById('vistaProveedor').classList.toggle('hidden', cual!=='proveedor');
+  if(cual==='resumen') cargarProveedores();
+}
+
+async function cargarProveedores(){
+  const {data: listaProveedores, error: e1} = await sb.from('proveedores').select('id,nombre').order('nombre');
+  if(e1){ console.error(e1); return; }
+
+  const {data: movs, error: e2} = await sb.from('movimientos_proveedores').select('proveedor_id,fecha_factura,created_at,saldo_ars,saldo_usd').order('fecha_factura',{ascending:true}).order('created_at',{ascending:true});
+  if(e2){ console.error(e2); return; }
+
+  const ultimoSaldo = {};
+  (movs||[]).forEach(m=>{ ultimoSaldo[m.proveedor_id] = {ars: m.saldo_ars||0, usd: m.saldo_usd||0}; });
+
+  proveedores = (listaProveedores||[]).map(p=>({
+    id:p.id, nombre:p.nombre,
+    saldoArs: ultimoSaldo[p.id] ? ultimoSaldo[p.id].ars : 0,
+    saldoUsd: ultimoSaldo[p.id] ? ultimoSaldo[p.id].usd : 0
+  }));
+
+  renderListaProveedores();
+}
+
+function renderListaProveedores(){
+  const filtro = (document.getElementById('buscadorProveedores').value||'').toLowerCase();
+  const cont = document.getElementById('listaProveedores');
+  cont.innerHTML = '';
+  let totalArs = 0, totalUsd = 0;
+  const valorDolar = parsearMoneda(document.getElementById('valorDolarDisplay').value);
+  proveedores
+    .filter(p=>p.nombre.toLowerCase().includes(filtro))
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre))
+    .forEach(p=>{
+      totalArs += Number(p.saldoArs)||0;
+      totalUsd += Number(p.saldoUsd)||0;
+      const div = document.createElement('div');
+      div.className = 'clienteItem';
+      const claseSaldo = (p.saldoArs > 0 || p.saldoUsd > 0) ? 'deudor' : ((p.saldoArs < 0 || p.saldoUsd < 0) ? 'favor' : '');
+      let textoSaldo;
+      if(p.saldoUsd !== 0 && valorDolar > 0){
+        textoSaldo = formatoMoneda(p.saldoArs + p.saldoUsd * valorDolar);
+      } else {
+        textoSaldo = formatoMoneda(p.saldoArs);
+      }
+      div.innerHTML = `<span class="nombre">${p.nombre}</span><span class="saldo ${claseSaldo}">${textoSaldo}</span>`;
+      div.onclick = () => abrirProveedor(p.id);
+      cont.appendChild(div);
+    });
+  let textoTotal;
+  if(valorDolar > 0){
+    const totalPesosConvertido = totalArs + totalUsd*valorDolar;
+    textoTotal = "Total que debo: " + formatoMoneda(totalPesosConvertido);
+  } else if(totalUsd !== 0){
+    textoTotal = "Total en pesos: " + formatoMoneda(totalArs) + " (cargá el valor del dólar para sumar la deuda en USD)";
+  } else {
+    textoTotal = "Total que debo: " + formatoMoneda(totalArs);
+  }
+  document.getElementById('totalGeneralProv').textContent = textoTotal;
+}
+
+function mostrarFormNuevoProveedor(){
+  document.getElementById('formNuevoProveedor').classList.toggle('hidden');
+}
+async function crearProveedor(){
+  const nombre = document.getElementById('nombreNuevoProveedor').value.trim();
+  const msg = document.getElementById('msgNuevoProveedor');
+  if(!nombre){ msg.textContent="Escribí un nombre"; msg.className="msg err"; return; }
+  const {data, error} = await sb.from('proveedores').insert({nombre}).select().single();
+  if(error){ msg.textContent = "Error: " + error.message; msg.className="msg err"; return; }
+  msg.textContent = "Proveedor creado"; msg.className="msg ok";
+  document.getElementById('nombreNuevoProveedor').value='';
+  await cargarProveedores();
+  abrirProveedor(data.id);
+}
+
+async function abrirProveedor(id){
+  proveedorActualId = id;
+  const p = proveedores.find(x=>x.id===id);
+  document.getElementById('nombreProveedorActual').textContent = p ? p.nombre : '';
+  elegirMonedaMovimiento('ARS');
+  mostrarTabProv('proveedor');
+  await cargarMovimientosProveedor(id);
+}
+
+/* Elige la moneda del PRÓXIMO movimiento a cargar (cada compra puede tener su propia moneda) */
+function elegirMonedaMovimiento(moneda){
+  monedaMovimientoActual = moneda;
+  const btnArs = document.getElementById('pMonedaArsBtn');
+  const btnUsd = document.getElementById('pMonedaUsdBtn');
+  const activo = 'background:var(--negro);color:var(--amarillo);';
+  const inactivo = 'background:#fff;color:#555;border:1px solid var(--gris-borde);';
+  btnArs.style.cssText = moneda==='ARS' ? activo : inactivo;
+  btnUsd.style.cssText = moneda==='USD' ? activo : inactivo;
+  document.getElementById('pCompraLabel').textContent = moneda==='USD' ? 'Compra (en dólares USD)' : 'Compra (monto de la factura)';
+  document.getElementById('pDolarWrap').classList.toggle('hidden', moneda!=='USD');
+}
+
+async function cargarMovimientosProveedor(id){
+  const {data, error} = await sb.from('movimientos_proveedores')
+    .select('*')
+    .eq('proveedor_id', id)
+    .order('fecha_factura',{ascending:false})
+    .order('created_at',{ascending:false});
+  if(error){ console.error(error); return; }
+  movimientosProveedor = data || [];
+  renderHistorialProveedor();
+  const saldoArs = movimientosProveedor.length ? (movimientosProveedor[0].saldo_ars || 0) : 0;
+  const saldoUsd = movimientosProveedor.length ? (movimientosProveedor[0].saldo_usd || 0) : 0;
+  const valorDolar = parsearMoneda(document.getElementById('valorDolarDisplay').value);
+  const box = document.getElementById('saldoActualBoxProv');
+  box.className = 'saldoBox ' + (saldoArs>0 || saldoUsd>0 ? 'deudor' : ((saldoArs<0 || saldoUsd<0) ? 'favor' : ''));
+
+  const usdEl = document.getElementById('saldoActualMontoProvUsd');
+  if(saldoUsd !== 0 && valorDolar > 0){
+    // Total combinado ya convertido a pesos, como pide el negocio
+    const totalPesos = saldoArs + saldoUsd * valorDolar;
+    document.getElementById('saldoActualMontoProv').textContent = formatoMoneda(totalPesos);
+    usdEl.textContent = `(${formatoMoneda(saldoArs)} + ${formatoDolar(saldoUsd)})`;
+    usdEl.style.display = '';
+  } else if(saldoUsd !== 0){
+    document.getElementById('saldoActualMontoProv').textContent = formatoMoneda(saldoArs);
+    usdEl.textContent = formatoDolar(saldoUsd) + ' — cargá el valor del dólar arriba para ver el total en pesos';
+    usdEl.style.display = '';
+  } else {
+    document.getElementById('saldoActualMontoProv').textContent = formatoMoneda(saldoArs);
+    usdEl.textContent = '';
+    usdEl.style.display = 'none';
+  }
+}
+
+function renderHistorialProveedor(){
+  const tbody = document.getElementById('tablaHistorialProv');
+  tbody.innerHTML = '';
+  movimientosProveedor.forEach(m=>{
+    const tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    const esUsd = (m.moneda || 'ARS') === 'USD';
+    const fechaFmt = new Date(m.fecha_factura+'T00:00:00').toLocaleDateString('es-AR');
+    tr.innerHTML = `
+      <td>${fechaFmt}</td>
+      <td>${m.numero_factura||''}</td>
+      <td>${esUsd ? formatoDolar(m.compra) : formatoMoneda(m.compra)}</td>
+      <td>${esUsd && m.dolar ? formatoMoneda(m.dolar) : '-'}</td>
+      <td>${formatoMoneda(m.deposito)}</td>
+      <td>${formatoMoneda(m.cheque)}</td>
+      <td>${formatoMoneda(m.echeq)}</td>
+      <td>${formatoMoneda(m.pago)}</td>
+      <td>${formatoMoneda(m.saldo_ars || 0)}</td>
+      <td>${(m.saldo_usd || 0) !== 0 ? formatoDolar(m.saldo_usd) : '-'}</td>
+      <td class="obs">${m.observaciones||''}</td>
+      <td><button class="miniBtn del" onclick="event.stopPropagation(); borrarMovimientoProveedor('${m.id}')">🗑</button></td>
+    `;
+    tr.onclick = () => abrirEdicionProveedor(m.id);
+    tbody.appendChild(tr);
+  });
+}
+
+async function guardarMovimientoProveedor(){
+  const msg = document.getElementById('msgMovimientoProv');
+  if(!proveedorActualId){ return; }
+  const fecha_factura = document.getElementById('pFecha').value;
+  const numero_factura = document.getElementById('pNumeroFactura').value.trim();
+  const compra = parsearMoneda(document.getElementById('pCompra').value);
+  const deposito = parsearMoneda(document.getElementById('pDeposito').value);
+  const cheque = parsearMoneda(document.getElementById('pCheque').value);
+  const echeq = parsearMoneda(document.getElementById('pEcheq').value);
+  const pago = parsearMoneda(document.getElementById('pPago').value);
+  const observaciones = document.getElementById('pObs').value.trim();
+  const moneda = monedaMovimientoActual;
+
+  if(!fecha_factura){ msg.textContent="Elegí una fecha"; msg.className="msg err"; return; }
+
+  const saldoArsAnterior = movimientosProveedor.length ? (movimientosProveedor[0].saldo_ars || 0) : 0;
+  const saldoUsdAnterior = movimientosProveedor.length ? (movimientosProveedor[0].saldo_usd || 0) : 0;
+  let saldoArsNuevo = saldoArsAnterior, saldoUsdNuevo = saldoUsdAnterior, dolar = null;
+
+  if(moneda === 'USD'){
+    dolar = parsearMoneda(document.getElementById('pDolar').value);
+    const pesosPagados = deposito + cheque + echeq + pago;
+    if(pesosPagados > 0 && dolar <= 0){
+      msg.textContent = "Cargá el valor del dólar para convertir el pago"; msg.className = "msg err"; return;
+    }
+    const usdPagado = dolar > 0 ? pesosPagados / dolar : 0;
+    saldoUsdNuevo = saldoUsdAnterior + compra - usdPagado;
+  } else {
+    saldoArsNuevo = saldoArsAnterior + compra - (deposito + cheque + echeq + pago);
+  }
+
+  const {error} = await sb.from('movimientos_proveedores').insert({
+    proveedor_id: proveedorActualId, fecha_factura, numero_factura, compra, deposito, cheque, echeq, pago,
+    moneda, dolar, observaciones, saldo_ars: saldoArsNuevo, saldo_usd: saldoUsdNuevo
+  });
+  if(error){ msg.textContent = "Error: " + error.message; msg.className="msg err"; return; }
+
+  msg.textContent = "Movimiento guardado"; msg.className = "msg ok";
+  ['pCompra','pDeposito','pCheque','pEcheq','pPago','pDolar'].forEach(id=>{
+    if(document.getElementById(id)) resetInputMonto(id);
+  });
+  document.getElementById('pObs').value = '';
+  document.getElementById('pNumeroFactura').value = '';
+  document.getElementById('pFecha').valueAsDate = new Date();
+  elegirMonedaMovimiento('ARS');
+
+  await recalcularSaldosProveedor(proveedorActualId);
+  await cargarMovimientosProveedor(proveedorActualId);
+  await cargarProveedores();
+}
+
+async function borrarMovimientoProveedor(id){
+  if(!confirm('¿Borrar este movimiento? Los saldos posteriores del proveedor se recalculan automáticamente.')) return;
+  const {error} = await sb.from('movimientos_proveedores').delete().eq('id', id);
+  if(error){ alert('Error al borrar: ' + error.message); return; }
+  await recalcularSaldosProveedor(proveedorActualId);
+  await cargarMovimientosProveedor(proveedorActualId);
+  await cargarProveedores();
+}
+
+async function borrarProveedor(){
+  const p = proveedores.find(x=>x.id===proveedorActualId);
+  if(!p) return;
+  const confirmacion = prompt(`Esto borra a "${p.nombre}" y TODO su historial para siempre. No se puede deshacer.\n\nPara confirmar, escribí el nombre exacto del proveedor:`);
+  if(confirmacion === null) return;
+  if(confirmacion.trim().toUpperCase() !== p.nombre.trim().toUpperCase()){
+    alert('El nombre no coincide. No se borró nada.');
+    return;
+  }
+
+  const {error: e1} = await sb.from('movimientos_proveedores').delete().eq('proveedor_id', proveedorActualId);
+  if(e1){ alert('Error al borrar movimientos: ' + e1.message); return; }
+
+  const {error: e2} = await sb.from('proveedores').delete().eq('id', proveedorActualId);
+  if(e2){ alert('Error al borrar proveedor: ' + e2.message); return; }
+
+  proveedorActualId = null;
+  await cargarProveedores();
+  mostrarTabProv('resumen');
+}
+
+async function recalcularSaldosProveedor(proveedorId){
+  const {data, error} = await sb.from('movimientos_proveedores')
+    .select('*')
+    .eq('proveedor_id', proveedorId)
+    .order('fecha_factura',{ascending:true})
+    .order('created_at',{ascending:true});
+  if(error || !data) return;
+  let saldoArs = 0, saldoUsd = 0;
+  for(const m of data){
+    const esUsd = (m.moneda || 'ARS') === 'USD';
+    if(esUsd){
+      const pesosPagados = Number(m.deposito)+Number(m.cheque)+Number(m.echeq)+Number(m.pago);
+      const usdPagado = m.dolar ? pesosPagados / Number(m.dolar) : 0;
+      saldoUsd = saldoUsd + Number(m.compra) - usdPagado;
+    } else {
+      saldoArs = saldoArs + Number(m.compra) - (Number(m.deposito)+Number(m.cheque)+Number(m.echeq)+Number(m.pago));
+    }
+    if(saldoArs !== (m.saldo_ars||0) || saldoUsd !== (m.saldo_usd||0)){
+      await sb.from('movimientos_proveedores').update({saldo_ars: saldoArs, saldo_usd: saldoUsd}).eq('id', m.id);
+    }
+  }
+}
+
+async function exportarImagenProveedor(){
+  const p = proveedores.find(x=>x.id===proveedorActualId);
+  if(!p || !movimientosProveedor.length){
+    alert('Este proveedor todavía no tiene movimientos cargados.');
+    return;
+  }
+
+  document.getElementById('expFechaProv').textContent = new Date().toLocaleDateString('es-AR');
+  document.getElementById('expNombreProv').textContent = p.nombre;
+  const saldoArs = movimientosProveedor[0].saldo_ars || 0;
+  const saldoUsd = movimientosProveedor[0].saldo_usd || 0;
+  const expSaldoEl = document.getElementById('expSaldoProv');
+  expSaldoEl.textContent = formatoMoneda(saldoArs) + (saldoUsd !== 0 ? ' + ' + formatoDolar(saldoUsd) : '');
+  expSaldoEl.style.color = (saldoArs > 0 || saldoUsd > 0) ? '#c0392b' : ((saldoArs < 0 || saldoUsd < 0) ? '#1e7e34' : '#161616');
+
+  const tbody = document.getElementById('expTablaProv');
+  tbody.innerHTML = '';
+  [...movimientosProveedor].reverse().forEach(m=>{
+    const esUsd = (m.moneda || 'ARS') === 'USD';
+    const fechaFmt = new Date(m.fecha_factura+'T00:00:00').toLocaleDateString('es-AR');
+    const tr = document.createElement('tr');
+    const celda = (contenido, alinear) => `<td style="padding:8px 6px;text-align:${alinear};border-bottom:1px solid #dcdcdc;">${contenido}</td>`;
+    const saldoTexto = formatoMoneda(m.saldo_ars||0) + ((m.saldo_usd||0) !== 0 ? ' / ' + formatoDolar(m.saldo_usd) : '');
+    tr.innerHTML =
+      celda(fechaFmt,'left') +
+      celda(m.numero_factura||'','right') +
+      celda(esUsd ? formatoDolar(m.compra) : formatoMoneda(m.compra),'right') +
+      celda(formatoMoneda(m.deposito),'right') +
+      celda(formatoMoneda(m.cheque),'right') +
+      celda(formatoMoneda(m.echeq),'right') +
+      celda(formatoMoneda(m.pago),'right') +
+      celda(saldoTexto,'right');
+    tbody.appendChild(tr);
+  });
+
+  const plantilla = document.getElementById('plantillaExportProv');
+  const canvas = await html2canvas(plantilla, {scale:2, backgroundColor:'#ffffff'});
+
+  canvas.toBlob(async (blob)=>{
+    const nombreArchivo = `cuenta_proveedor_${p.nombre.replace(/\s+/g,'_')}.png`;
+    const file = new File([blob], nombreArchivo, {type:'image/png'});
+
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file], title:'Cuenta proveedor - '+p.nombre});
+        return;
+      }catch(e){ return; }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nombreArchivo;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 'image/png');
+}
+
+/* ================= EDITAR MOVIMIENTO (clientes y proveedores) ================= */
+
+/* Precarga un valor numérico en un campo de monto ya inicializado por attachMoneyInput */
+function setMoneyInputValue(id, numero){
+  const input = document.getElementById(id);
+  numero = Number(numero) || 0;
+  const negativo = numero < 0;
+  const abs = Math.abs(numero);
+  const partes = abs.toFixed(2).split('.');
+  const intPart = partes[0];
+  const decPart = partes[1];
+  const hasDec = decPart !== '00';
+  input.dataset.intPart = intPart;
+  input.dataset.decPart = hasDec ? decPart : '';
+  input.dataset.hasDec = hasDec ? 'true' : 'false';
+  const intFormateado = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.') || '0';
+  let display = (negativo ? '-' : '') + '$' + intFormateado;
+  if(hasDec) display += ',' + decPart;
+  input.value = display;
+}
+
+function abrirEdicionCliente(id){
+  const m = movimientosCliente.find(x=>x.id===id);
+  if(!m) return;
+  edicionActual = {id, tipo:'cliente'};
+  document.getElementById('modalEditarTitulo').textContent = 'Editar movimiento';
+  document.getElementById('eNumeroFacturaLabel').classList.add('hidden');
+  document.getElementById('eNumeroFactura').classList.add('hidden');
+  document.getElementById('eDolarWrap').classList.add('hidden');
+  document.getElementById('eMontoPrincipalLabel').textContent = 'Venta';
+  document.getElementById('eFecha').value = m.fecha;
+  setMoneyInputValue('eMontoPrincipal', m.venta);
+  setMoneyInputValue('eDeposito', m.deposito);
+  setMoneyInputValue('eCheque', m.cheque);
+  setMoneyInputValue('eEcheq', m.echeq);
+  setMoneyInputValue('ePago', m.pago);
+  document.getElementById('eObs').value = m.observaciones || '';
+  document.getElementById('msgEdicion').textContent = '';
+  document.getElementById('modalEditar').classList.remove('hidden');
+}
+
+function abrirEdicionProveedor(id){
+  const m = movimientosProveedor.find(x=>x.id===id);
+  if(!m) return;
+  edicionActual = {id, tipo:'proveedor', esUsd};
+  const esUsd = (m.moneda || 'ARS') === 'USD';
+  document.getElementById('modalEditarTitulo').textContent = 'Editar movimiento';
+  document.getElementById('eNumeroFacturaLabel').classList.remove('hidden');
+  document.getElementById('eNumeroFactura').classList.remove('hidden');
+  document.getElementById('eNumeroFactura').value = m.numero_factura || '';
+  document.getElementById('eMontoPrincipalLabel').textContent = esUsd ? 'Compra (USD)' : 'Compra';
+  document.getElementById('eDolarWrap').classList.toggle('hidden', !esUsd);
+  if(esUsd) setMoneyInputValue('eDolar', m.dolar || 0);
+  document.getElementById('eFecha').value = m.fecha_factura;
+  setMoneyInputValue('eMontoPrincipal', m.compra);
+  setMoneyInputValue('eDeposito', m.deposito);
+  setMoneyInputValue('eCheque', m.cheque);
+  setMoneyInputValue('eEcheq', m.echeq);
+  setMoneyInputValue('ePago', m.pago);
+  document.getElementById('eObs').value = m.observaciones || '';
+  document.getElementById('msgEdicion').textContent = '';
+  document.getElementById('modalEditar').classList.remove('hidden');
+}
+
+function cerrarModalEditar(){
+  document.getElementById('modalEditar').classList.add('hidden');
+  edicionActual = {id:null, tipo:null};
+}
+
+async function guardarEdicionMovimiento(){
+  const msg = document.getElementById('msgEdicion');
+  const fecha = document.getElementById('eFecha').value;
+  const montoPrincipal = parsearMoneda(document.getElementById('eMontoPrincipal').value);
+  const deposito = parsearMoneda(document.getElementById('eDeposito').value);
+  const cheque = parsearMoneda(document.getElementById('eCheque').value);
+  const echeq = parsearMoneda(document.getElementById('eEcheq').value);
+  const pago = parsearMoneda(document.getElementById('ePago').value);
+  const observaciones = document.getElementById('eObs').value.trim();
+  if(!fecha){ msg.textContent='Elegí una fecha'; msg.className='msg err'; return; }
+
+  if(edicionActual.tipo === 'cliente'){
+    const {error} = await sb.from('movimientos').update({
+      fecha, venta: montoPrincipal, deposito, cheque, echeq, pago, observaciones
+    }).eq('id', edicionActual.id);
+    if(error){ msg.textContent = 'Error: ' + error.message; msg.className = 'msg err'; return; }
+    await recalcularSaldos(clienteActualId);
+    await cargarMovimientosCliente(clienteActualId);
+    await cargarClientes();
+  } else if(edicionActual.tipo === 'proveedor'){
+    const numero_factura = document.getElementById('eNumeroFactura').value.trim();
+    const dolar = edicionActual.esUsd ? parsearMoneda(document.getElementById('eDolar').value) : null;
+    const {error} = await sb.from('movimientos_proveedores').update({
+      fecha_factura: fecha, numero_factura, compra: montoPrincipal, deposito, cheque, echeq, pago, dolar, observaciones
+    }).eq('id', edicionActual.id);
+    if(error){ msg.textContent = 'Error: ' + error.message; msg.className = 'msg err'; return; }
+    await recalcularSaldosProveedor(proveedorActualId);
+    await cargarMovimientosProveedor(proveedorActualId);
+    await cargarProveedores();
+  }
+  cerrarModalEditar();
+}
+
+/* ================= AJUSTE MANUAL DE SALDO ================= */
+/* Para casos como "compré $10.000, pagué $9.800 y quedamos así": en vez de
+   editar el movimiento original, se carga un ajuste chico que cierra la diferencia. */
+
+async function ajustarSaldoCliente(){
+  if(!clienteActualId) return;
+  const saldoActual = movimientosCliente.length ? movimientosCliente[0].saldo : 0;
+  const respuesta = prompt(`Saldo actual: ${formatoMoneda(saldoActual)}\n\nEscribí el saldo correcto (ej: 9800 o 9800,50):`);
+  if(respuesta === null || respuesta.trim() === '') return;
+  const nuevoSaldo = parsearMoneda(respuesta);
+  const diferencia = Math.round((nuevoSaldo - saldoActual) * 100) / 100;
+  if(diferencia === 0){ alert('Ese ya es el saldo actual, no se cargó ningún ajuste.'); return; }
+
+  const motivo = prompt('Motivo del ajuste (opcional):', 'Ajuste manual de saldo') || 'Ajuste manual de saldo';
+  const venta = diferencia > 0 ? diferencia : 0;
+  const pago = diferencia < 0 ? Math.abs(diferencia) : 0;
+
+  const {error} = await sb.from('movimientos').insert({
+    cliente_id: clienteActualId, fecha: new Date().toISOString().slice(0,10),
+    venta, deposito:0, cheque:0, echeq:0, pago,
+    observaciones: motivo, saldo: nuevoSaldo
+  });
+  if(error){ alert('Error: ' + error.message); return; }
+  await cargarMovimientosCliente(clienteActualId);
+  await cargarClientes();
+}
+
+/* ================= PAGO COMBINADO (pesos + USD) ================= */
+/* Para proveedores con deuda mixta: pagás un monto total en pesos,
+   primero se descuenta lo que se debe en pesos, y si sobra plata,
+   el resto se convierte a dólares con la cotización del día y se
+   descuenta de la deuda en USD. */
+async function pagoCombinadoProveedor(){
+  if(!proveedorActualId) return;
+  const saldoArsActual = movimientosProveedor.length ? (movimientosProveedor[0].saldo_ars || 0) : 0;
+  const saldoUsdActual = movimientosProveedor.length ? (movimientosProveedor[0].saldo_usd || 0) : 0;
+
+  const respuestaMonto = prompt(`Deuda en pesos: ${formatoMoneda(saldoArsActual)}\nDeuda en USD: ${formatoDolar(saldoUsdActual)}\n\n¿Cuánto pagaste en total (en pesos)?`);
+  if(respuestaMonto === null || respuestaMonto.trim() === '') return;
+  const montoTotal = parsearMoneda(respuestaMonto);
+  if(montoTotal <= 0){ alert('Ingresá un monto válido.'); return; }
+
+  const deudaArsAPagar = Math.max(saldoArsActual, 0);
+  const pesosParaArs = Math.min(montoTotal, deudaArsAPagar);
+  const remanente = Math.round((montoTotal - pesosParaArs) * 100) / 100;
+
+  let dolar = null;
+  if(remanente > 0){
+    const valorGuardado = parsearMoneda(document.getElementById('valorDolarDisplay').value);
+    const respuestaDolar = prompt(`Después de pagar los pesos, sobran ${formatoMoneda(remanente)} para convertir a USD.\n\nValor del dólar del día:`, valorGuardado > 0 ? String(valorGuardado) : '');
+    if(respuestaDolar === null || respuestaDolar.trim() === ''){ alert('Necesito el valor del dólar para convertir el resto. No se cargó nada.'); return; }
+    dolar = parsearMoneda(respuestaDolar);
+    if(dolar <= 0){ alert('El valor del dólar tiene que ser mayor a 0.'); return; }
+  }
+
+  const fecha = new Date().toISOString().slice(0,10);
+  const inserts = [];
+  if(pesosParaArs > 0){
+    inserts.push({
+      proveedor_id: proveedorActualId, fecha_factura: fecha, numero_factura: '',
+      compra: 0, deposito:0, cheque:0, echeq:0, pago: pesosParaArs,
+      moneda: 'ARS', dolar: null, observaciones: 'Pago combinado — parte en pesos', saldo_ars: 0, saldo_usd: 0
+    });
+  }
+  if(remanente > 0){
+    inserts.push({
+      proveedor_id: proveedorActualId, fecha_factura: fecha, numero_factura: '',
+      compra: 0, deposito:0, cheque:0, echeq:0, pago: remanente,
+      moneda: 'USD', dolar: dolar, observaciones: `Pago combinado — resto convertido a USD (dólar $${dolar})`, saldo_ars: 0, saldo_usd: 0
+    });
+  }
+  if(inserts.length === 0){ alert('No había nada para pagar.'); return; }
+
+  const {error} = await sb.from('movimientos_proveedores').insert(inserts);
+  if(error){ alert('Error: ' + error.message); return; }
+
+  await recalcularSaldosProveedor(proveedorActualId);
+  await cargarMovimientosProveedor(proveedorActualId);
+  await cargarProveedores();
+
+  let resumen = `Pago registrado.\n\n`;
+  if(pesosParaArs > 0) resumen += `• ${formatoMoneda(pesosParaArs)} descontados de la deuda en pesos.\n`;
+  if(remanente > 0) resumen += `• ${formatoMoneda(remanente)} convertidos a ${formatoDolar(remanente/dolar)} y descontados de la deuda en USD.`;
+  alert(resumen);
+}
+
+async function ajustarSaldoProveedor(){
+  if(!proveedorActualId) return;
+  const saldoArsActual = movimientosProveedor.length ? (movimientosProveedor[0].saldo_ars || 0) : 0;
+  const saldoUsdActual = movimientosProveedor.length ? (movimientosProveedor[0].saldo_usd || 0) : 0;
+
+  let moneda = 'ARS';
+  if(saldoUsdActual !== 0){
+    const cual = prompt(`Saldo en pesos: ${formatoMoneda(saldoArsActual)}\nSaldo en dólares: ${formatoDolar(saldoUsdActual)}\n\n¿Cuál querés ajustar? Escribí ARS o USD:`, 'ARS');
+    if(cual === null) return;
+    moneda = cual.trim().toUpperCase() === 'USD' ? 'USD' : 'ARS';
+  }
+
+  const saldoActual = moneda === 'USD' ? saldoUsdActual : saldoArsActual;
+  const textoActual = moneda === 'USD' ? formatoDolar(saldoActual) : formatoMoneda(saldoActual);
+  const respuesta = prompt(`Saldo actual (${moneda}): ${textoActual}\n\nEscribí el saldo correcto (ej: 9800 o 9800,50):`);
+  if(respuesta === null || respuesta.trim() === '') return;
+  const nuevoSaldo = parsearMoneda(respuesta);
+  const diferencia = Math.round((nuevoSaldo - saldoActual) * 100) / 100;
+  if(diferencia === 0){ alert('Ese ya es el saldo actual, no se cargó ningún ajuste.'); return; }
+
+  const motivo = prompt('Motivo del ajuste (opcional):', 'Ajuste manual de saldo') || 'Ajuste manual de saldo';
+  const compra = diferencia > 0 ? diferencia : 0;
+  const pago = diferencia < 0 ? Math.abs(diferencia) : 0;
+  const saldoArsNuevo = moneda === 'ARS' ? nuevoSaldo : saldoArsActual;
+  const saldoUsdNuevo = moneda === 'USD' ? nuevoSaldo : saldoUsdActual;
+
+  const {error} = await sb.from('movimientos_proveedores').insert({
+    proveedor_id: proveedorActualId, fecha_factura: new Date().toISOString().slice(0,10),
+    numero_factura: '', compra, deposito:0, cheque:0, echeq:0, pago, moneda, dolar: null,
+    observaciones: motivo, saldo_ars: saldoArsNuevo, saldo_usd: saldoUsdNuevo
+  });
+  if(error){ alert('Error: ' + error.message); return; }
+  await cargarMovimientosProveedor(proveedorActualId);
+  await cargarProveedores();
+}
+
+/* ================= EXPORTAR EXCEL: CLIENTES Y SALDOS ================= */
+/* Simple: descarga un Excel con cada cliente y su saldo actual,
+   igual que la lista que ya ves en pantalla — sin fechas ni cálculos extra. */
+function exportarExcelClientes(){
+  if(!clientes.length){ alert('Todavía no hay clientes cargados.'); return; }
+
+  const filas = [...clientes]
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre))
+    .map(c => [c.nombre, c.saldo || 0]);
+
+  const total = filas.reduce((acc, f) => acc + f[1], 0);
+
+  const hoja = [
+    ["CLIENTES", "SALDO"],
+    ...filas,
+    [],
+    ["TOTAL", total]
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(hoja);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Clientes");
+  const fechaHoy = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `clientes_saldos_${fechaHoy}.xlsx`);
+}
+
+</script>
+</body>
+</html>
