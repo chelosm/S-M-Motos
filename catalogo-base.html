@@ -450,6 +450,7 @@
   .item-hist .cab { padding:10px 12px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .item-hist .det { display:none; padding:0 12px 12px; font-size:0.82rem; border-top:1px dashed var(--metal-claro); }
   .item-hist.abierto .det { display:block; }
+  #login-box button#btn-ingresar.conectado { background:var(--verde-stock); color:#0a0a0a; cursor:default; }
   #overlay-comprobante { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:60; align-items:flex-end; }
   #overlay-comprobante.abierto { display:flex; }
   #panel-comprobante { background:var(--metal); width:100%; max-height:92vh; overflow-y:auto; border-radius:16px 16px 0 0; padding:20px; }
@@ -644,7 +645,7 @@
 
   <div id="login-box">
     <input type="password" id="password" placeholder="Contraseña">
-    <button onclick="iniciarSesion()">Ingresar</button>
+    <button onclick="iniciarSesion()" id="btn-ingresar">Ingresar</button>
     <button onclick="cerrarSesion()" id="btn-salir" style="display:none; background:var(--metal-claro); color:var(--texto);">Salir</button>
     <span id="estado-login">Sin sesión — precios ocultos</span>
 
@@ -1327,6 +1328,24 @@
      ============================================ */
   const ADMIN_EMAIL = "admin@smmotos.com"; // usuario fijo para el login de administrador
 
+  // Cartel grande y bien visible (centrado) para avisar si se entró o no
+  function avisoGrande(texto, ok) {
+    let el = document.getElementById("aviso-grande");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "aviso-grande";
+      el.style.cssText = "position:fixed; left:50%; top:28%; transform:translateX(-50%); z-index:7000; max-width:86vw; text-align:center; font-size:1.5rem; font-weight:800; padding:22px 26px; border-radius:16px; box-shadow:0 8px 40px rgba(0,0,0,0.6); display:none;";
+      el.onclick = () => { el.style.display = "none"; };
+      document.body.appendChild(el);
+    }
+    el.style.background = ok ? "#4ade80" : "#ef4444";
+    el.style.color = ok ? "#0a0a0a" : "#fff";
+    el.textContent = texto;
+    el.style.display = "block";
+    clearTimeout(window._tAvisoGrande);
+    window._tAvisoGrande = setTimeout(() => { el.style.display = "none"; }, 2600);
+  }
+
   async function iniciarSesion() {
     const password = document.getElementById("password").value;
     if (!password) {
@@ -1341,6 +1360,7 @@
       actualizarUI();
       renderTabla();
       mostrarDebug("Sesión iniciada correctamente.");
+      avisoGrande("✅ Sesión iniciada", true);
       return;
     }
 
@@ -1352,9 +1372,11 @@
       const rc = await db.auth.signInWithPassword({ email: EMAIL_COMERCIO, password });
       if (rc.error) {
         mostrarDebug("Contraseña incorrecta.");
+        avisoGrande("❌ Contraseña incorrecta", false);
         return;
       }
       // Se recarga la página para arrancar limpia con el stock y la planilla del comercio
+      try { sessionStorage.setItem("avisoLogin", "✅ Sesión del comercio iniciada"); } catch (e) {}
       location.reload();
       return;
     }
@@ -1363,6 +1385,7 @@
     actualizarUI();
     await cargarProductos();   // el administrador también ve los artículos del comercio
     mostrarDebug("Sesión de administrador iniciada.");
+    avisoGrande("✅ Sesión de administrador iniciada", true);
   }
 
   async function cerrarSesion() {
@@ -1373,8 +1396,9 @@
     esComercio = false;
     CAMPO_STOCK = "stock";
     localStorage.removeItem("sesionSMMotos");
-    if (eraComercio) { location.reload(); return; }
+    if (eraComercio) { try { sessionStorage.setItem("avisoLogin", "Sesión cerrada"); } catch (e) {} location.reload(); return; }
     actualizarUI();
+    avisoGrande("Sesión cerrada", true);
     await cargarProductos();
   }
 
@@ -1387,6 +1411,7 @@
   function actualizarUI() {
     const estado = document.getElementById("estado-login");
     const btnSalir = document.getElementById("btn-salir");
+    const btnIngresar = document.getElementById("btn-ingresar");
     const btnAdmin = document.getElementById("btn-admin-producto");
     // El botón de copia de seguridad es solo para el administrador
     document.getElementById("btn-respaldo").style.display = (logueado && esAdmin) ? "" : "none";
@@ -1396,17 +1421,28 @@
     if (logueado) {
       estado.textContent = esAdmin ? "Sesión de administrador activa" : (esComercio ? "Sesión del comercio activa" : "Sesión activa");
       estado.classList.add("activo");
+      btnIngresar.textContent = "✓ Conectado";
+      btnIngresar.classList.add("conectado");
+      btnIngresar.disabled = true;
+      document.getElementById("password").value = "";   // la clave no queda escrita en pantalla
       btnSalir.style.display = "inline-block";
       btnAdmin.style.display = (esAdmin || esComercio) ? "block" : "none";
     } else {
       estado.textContent = "Sin sesión — precios ocultos";
       estado.classList.remove("activo");
+      btnIngresar.textContent = "Ingresar";
+      btnIngresar.classList.remove("conectado");
+      btnIngresar.disabled = false;
       btnSalir.style.display = "none";
       btnAdmin.style.display = "none";
     }
   }
 
   async function revisarSesionExistente() {
+    try {
+      const pend = sessionStorage.getItem("avisoLogin");
+      if (pend) { sessionStorage.removeItem("avisoLogin"); avisoGrande(pend, true); }
+    } catch (e) {}
     const { data } = await db.auth.getSession();
     if (data && data.session) {
       logueado = true;
@@ -1443,6 +1479,81 @@
     document.querySelector("table").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+/* ===== BÚSQUEDA TOLERANTE (faltas de ortografía, plurales, "de/la/para") ===== */
+const BQ_VACIAS = new Set(["de","del","la","las","el","los","para","con","y","e","o","a","al","en","un","una","por","c","p","s","x"]);
+function bqNorm(s){ return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function bqPalabras(q){ return bqNorm(q).split(/[^a-z0-9]+/).filter(w => w && !BQ_VACIAS.has(w)); }
+// Variantes de una palabra: sin plural ("zapatas" -> "zapata", "luces" -> "luz")
+function bqVariantes(w){
+  const v = [w];
+  if (w.length > 3 && w.endsWith("s")) v.push(w.slice(0, -1));
+  if (w.length > 4 && w.endsWith("es")) v.push(w.slice(0, -2));
+  if (w.length > 4 && w.endsWith("ces")) v.push(w.slice(0, -3) + "z");
+  return v;
+}
+// Forma "fonética": b/v, s/z/c, k/qu/c, h muda, letras dobles -> una sola
+function bqFon(s){
+  return bqNorm(s).replace(/qu/g, "k").replace(/c(?=[eiy])/g, "s").replace(/z/g, "s").replace(/c/g, "k")
+    .replace(/v/g, "b").replace(/h/g, "").replace(/w/g, "u").replace(/([a-z])\1+/g, "$1");
+}
+// ¿a y b difieren en como mucho 1 letra (de más, de menos, distinta o dos intercambiadas)?
+function bqDist1(a, b){
+  if (a === b) return true;
+  const la = a.length, lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  let i = 0;
+  while (i < la && i < lb && a[i] === b[i]) i++;
+  if (la === lb) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;                                   // una letra distinta
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);   // dos intercambiadas
+  }
+  return la > lb ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);         // una de más/menos
+}
+const _bqCache = new Map();
+function bqIndice(texto){
+  let idx = _bqCache.get(texto);
+  if (idx) return idx;
+  const n0 = bqNorm(texto);
+  const pal = n0.split(/[^a-z0-9]+/).filter(Boolean);
+  const extra = [];
+  pal.forEach(w => { bqVariantes(w).slice(1).forEach(x => extra.push(x)); });   // singulares del texto
+  const n = n0 + " " + extra.join(" ");
+  const f = bqFon(n);
+  const fp = [...new Set(f.split(/[^a-z0-9]+/).filter(w => w.length >= 4))];
+  idx = { n, f, fp };
+  if (_bqCache.size > 30000) _bqCache.clear();
+  _bqCache.set(texto, idx);
+  return idx;
+}
+// 3 = está tal cual (o en singular/plural), 2 = suena igual, 1 = se parece (1 letra), 0 = no está
+function bqNivel(w, idx){
+  for (const v of bqVariantes(w)) if (idx.n.includes(v)) return 3;
+  if (/\d/.test(w) || w.length < 3) return 0;      // números y palabras cortísimas: solo exactos
+  const wf = bqFon(w);
+  for (const v of bqVariantes(wf)) if (v.length >= 3 && idx.f.includes(v)) return 2;
+  if (w.length >= 5) for (const t of idx.fp) if (bqDist1(t, wf)) return 1;
+  return 0;
+}
+function bqEvaluar(texto, qp){
+  const idx = bqIndice(texto);
+  let ok = 0, score = 0, falla = false;
+  for (const w of qp) {
+    const nv = bqNivel(w, idx);
+    if (nv > 0) { ok++; score += nv; } else if (/\d/.test(w)) falla = true;
+  }
+  if (ok === qp.length) return { tipo: "full", score };
+  if (qp.length >= 2 && !falla && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
+  return null;
+}
+function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
+// Los más parecidos (coinciden con parte de lo escrito), del mejor al peor
+function bqParecidos(lista, textoDe, qp, max){
+  const out = [];
+  for (const it of lista) { const r = bqEvaluar(textoDe(it), qp); if (r) out.push({ it, score: r.score + (r.tipo === "full" ? 100 : 0) }); }
+  out.sort((a, b) => b.score - a.score);
+  return out.slice(0, max).map(x => x.it);
+}
+
   function renderTabla() {
     const tbody = document.getElementById("tabla-productos");
     const contador = document.getElementById("contador");
@@ -1451,6 +1562,7 @@
     const provElegido = document.getElementById("filtro-proveedor").value;
 
     let lista = PRODUCTOS;
+    let sonParecidos = false;
     if (catElegida) {
       lista = lista.filter(p => p.categoria === catElegida);
     }
@@ -1466,17 +1578,28 @@
       // también las dos versiones sin ningún espacio: "cb 1427" encuentra "CB1427"
       // y "cb1427" encuentra "CB 1427", da igual cómo esté escrito cualquiera de los dos.
       const busquedaSinEspacios = busqueda.replace(/\s+/g, "");
+      const qp = bqPalabras(busqueda);
+      const baseBusqueda = lista;
       lista = lista.filter(p => {
         const codigoSinEspacios = (p.codigo || "").toLowerCase().replace(/\s+/g, "");
         if (busquedaSinEspacios && codigoSinEspacios.includes(busquedaSinEspacios)) {
           return true;
         }
         const texto = (p.codigo + " " + (p.descripcion || "")).toLowerCase();
-        return palabras.every(palabra => texto.includes(palabra));
+        if (palabras.every(palabra => texto.includes(palabra))) return true;
+        // Tolera faltas de ortografía, plurales y palabras como "de", "para", "con"
+        return bqCoincide(p.codigo + " " + (p.descripcion || ""), qp);
       });
+      // Si no hay nada exacto, se muestran los más parecidos
+      if (lista.length === 0 && qp.length >= 2) {
+        lista = bqParecidos(baseBusqueda, p => p.codigo + " " + (p.descripcion || ""), qp, 60);
+        sonParecidos = lista.length > 0;
+      }
     }
 
-    contador.textContent = (busqueda || catElegida || provElegido)
+    contador.textContent = sonParecidos
+      ? "No hay coincidencia exacta. Mostrando " + lista.length + " productos parecidos"
+      : (busqueda || catElegida || provElegido)
       ? lista.length + " productos (de " + PRODUCTOS.length + " en total)"
       : "Escribí algo en el buscador o elegí un proveedor/categoría para ver productos";
 
