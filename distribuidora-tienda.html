@@ -245,21 +245,21 @@
     position:fixed;top:10px;left:10px;z-index:40;
     background:rgba(0,0,0,0.35);color:#fff;border:none;
     width:30px;height:30px;border-radius:50%;font-size:0.95rem;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;display:none;align-items:center;justify-content:center;
     opacity:0.6;
   }
   #btn-camion-flotante{
     position:fixed;top:10px;left:46px;z-index:40;
     background:rgba(0,0,0,0.18);color:#fff;border:none;
     width:22px;height:22px;border-radius:50%;font-size:0.7rem;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;display:none;align-items:center;justify-content:center;
     opacity:0.35;
   }
   #btn-vercamion-flotante{
     position:fixed;top:38px;left:46px;z-index:40;
     background:rgba(0,0,0,0.18);color:#fff;border:none;
     width:22px;height:22px;border-radius:50%;font-size:0.7rem;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;display:none;align-items:center;justify-content:center;
     opacity:0.35;
   }
   #btn-vercamion-flotante.activo{
@@ -574,6 +574,10 @@
       <h3>Productos cargados</h3>
       <input type="text" id="buscador-admin" placeholder="🔍 Buscar un producto cargado (nombre, código, rubro)..." oninput="renderAdminLista()" autocomplete="off"
         style="width:100%;padding:10px;border:1px solid var(--borde);border-radius:8px;margin:4px 0 6px;font-size:0.95rem;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px;">
+        <button type="button" id="btn-filtro-sinstock" onclick="toggleFiltroSinStock()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--borde);background:#fff;cursor:pointer;font-weight:700;">🔴 Solo sin stock</button>
+        <button type="button" id="btn-copiar-sinstock" onclick="copiarListaSinStock()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--borde);background:#fff;cursor:pointer;font-weight:700;">📋 Copiar lista para reponer</button>
+      </div>
       <div id="admin-contador" style="font-size:0.8rem;color:var(--gris);margin-bottom:6px;"></div>
       <div id="admin-lista"></div>
     </div>
@@ -664,6 +668,81 @@ let modeloAbierto = {}; // {productoId: indiceVarianteAbierto}
 // exige que TODAS aparezcan en el texto combinado del producto (nombre,
 // código, y nombre/código de sus variantes de modelo si tiene).
 // Así "zap fre 1" encuentra "Zapata freno 110", y buscar un código lo encuentra también.
+/* ===== BÚSQUEDA TOLERANTE (faltas de ortografía, plurales, "de/la/para") ===== */
+const BQ_VACIAS = new Set(["de","del","la","las","el","los","para","con","y","e","o","a","al","en","un","una","por","c","p","s","x"]);
+function bqNorm(s){ return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function bqPalabras(q){ return bqNorm(q).split(/[^a-z0-9]+/).filter(w => w && !BQ_VACIAS.has(w)); }
+// Variantes de una palabra: sin plural ("zapatas" -> "zapata", "luces" -> "luz")
+function bqVariantes(w){
+  const v = [w];
+  if (w.length > 3 && w.endsWith("s")) v.push(w.slice(0, -1));
+  if (w.length > 4 && w.endsWith("es")) v.push(w.slice(0, -2));
+  if (w.length > 4 && w.endsWith("ces")) v.push(w.slice(0, -3) + "z");
+  return v;
+}
+// Forma "fonética": b/v, s/z/c, k/qu/c, h muda, letras dobles -> una sola
+function bqFon(s){
+  return bqNorm(s).replace(/qu/g, "k").replace(/c(?=[eiy])/g, "s").replace(/z/g, "s").replace(/c/g, "k")
+    .replace(/v/g, "b").replace(/h/g, "").replace(/w/g, "u").replace(/([a-z])\1+/g, "$1");
+}
+// ¿a y b difieren en como mucho 1 letra (de más, de menos, distinta o dos intercambiadas)?
+function bqDist1(a, b){
+  if (a === b) return true;
+  const la = a.length, lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  let i = 0;
+  while (i < la && i < lb && a[i] === b[i]) i++;
+  if (la === lb) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;                                   // una letra distinta
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);   // dos intercambiadas
+  }
+  return la > lb ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);         // una de más/menos
+}
+const _bqCache = new Map();
+function bqIndice(texto){
+  let idx = _bqCache.get(texto);
+  if (idx) return idx;
+  const n0 = bqNorm(texto);
+  const pal = n0.split(/[^a-z0-9]+/).filter(Boolean);
+  const extra = [];
+  pal.forEach(w => { bqVariantes(w).slice(1).forEach(x => extra.push(x)); });   // singulares del texto
+  const n = n0 + " " + extra.join(" ");
+  const f = bqFon(n);
+  const fp = [...new Set(f.split(/[^a-z0-9]+/).filter(w => w.length >= 4))];
+  idx = { n, f, fp };
+  if (_bqCache.size > 30000) _bqCache.clear();
+  _bqCache.set(texto, idx);
+  return idx;
+}
+// 3 = está tal cual (o en singular/plural), 2 = suena igual, 1 = se parece (1 letra), 0 = no está
+function bqNivel(w, idx){
+  for (const v of bqVariantes(w)) if (idx.n.includes(v)) return 3;
+  if (/\d/.test(w) || w.length < 3) return 0;      // números y palabras cortísimas: solo exactos
+  const wf = bqFon(w);
+  for (const v of bqVariantes(wf)) if (v.length >= 3 && idx.f.includes(v)) return 2;
+  if (w.length >= 5) for (const t of idx.fp) if (bqDist1(t, wf)) return 1;
+  return 0;
+}
+function bqEvaluar(texto, qp){
+  const idx = bqIndice(texto);
+  let ok = 0, score = 0, falla = false;
+  for (const w of qp) {
+    const nv = bqNivel(w, idx);
+    if (nv > 0) { ok++; score += nv; } else if (/\d/.test(w)) falla = true;
+  }
+  if (ok === qp.length) return { tipo: "full", score };
+  if (qp.length >= 2 && !falla && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
+  return null;
+}
+function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
+// Los más parecidos (coinciden con parte de lo escrito), del mejor al peor
+function bqParecidos(lista, textoDe, qp, max){
+  const out = [];
+  for (const it of lista) { const r = bqEvaluar(textoDe(it), qp); if (r) out.push({ it, score: r.score + (r.tipo === "full" ? 100 : 0) }); }
+  out.sort((a, b) => b.score - a.score);
+  return out.slice(0, max).map(x => x.it);
+}
+
 function coincideBusqueda(p, busqueda){
   if(!busqueda.trim()) return true;
   let texto = `${p.nombre} ${p.codigo||''}`;
@@ -676,9 +755,17 @@ function coincideBusqueda(p, busqueda){
   const compactoBusqueda = compactarCodigo(busqueda);
   if(compactoBusqueda.length >= 2 && compactarCodigo(texto).includes(compactoBusqueda)) return true;
 
+  const textoOriginal = texto;
   texto = sinTildes(texto);
   const partes = sinTildes(busqueda).trim().split(/\s+/);
-  return partes.every(parte => texto.includes(parte));
+  if(partes.every(parte => texto.includes(parte))) return true;
+  // Tolera faltas de ortografía, plurales y palabras como "de", "para", "con"
+  return bqCoincide(textoOriginal, bqPalabras(busqueda));
+}
+function textoBusquedaTienda(p){
+  let t = `${p.nombre} ${p.codigo||''}`;
+  if(Array.isArray(p.variantes)) p.variantes.forEach(v=> t += ` ${v.modelo||''} ${v.codigo||''}`);
+  return t;
 }
 
 function money(n){
@@ -841,6 +928,24 @@ async function verificarAcceso(){
   return ok;
 }
 
+// Si el administrador entró a la web con su sesión, acá queda como administrador sin pedir la clave
+// y se le muestran los botones de edición. A cualquier otra persona esos botones no le aparecen.
+let adminPorSesion = false;
+function aplicarAdminPorSesion(){
+  if(sesionAdminCosto){
+    esAdmin = true;
+    adminPorSesion = true;
+  } else if(adminPorSesion){
+    esAdmin = false;   // la sesión de admin se cerró en la web
+    adminPorSesion = false;
+  }
+  const ver = (sesionAdminCosto || esAdmin) ? "flex" : "none";
+  ["btn-admin-flotante","btn-camion-flotante","btn-vercamion-flotante"].forEach(id=>{
+    const b = document.getElementById(id);
+    if(b) b.style.display = ver;
+  });
+}
+
 let cargaSeq = 0;
 async function cargarProductos(){
   if(!accesoOk) return;
@@ -853,6 +958,7 @@ async function cargarProductos(){
     const { data: ses } = await sb.auth.getSession();
     sesionAdminCosto = !!(ses && ses.session && ses.session.user && ses.session.user.email === EMAIL_ADMIN_TIENDA);
   } catch(e) { sesionAdminCosto = false; }
+  aplicarAdminPorSesion();
   const notaPres = document.getElementById("nota-precios-carrito");
   if(notaPres) notaPres.style.display = (sesionAdminCosto || esAdmin) ? "block" : "none";
   const grid = document.getElementById("grid");
@@ -1013,7 +1119,17 @@ function renderGrid(){
     // más rápido — para ver el resto, hay que elegir una categoría o buscar algo.
     visibles = visibles.filter(p => p.oferta && p.foto_url);
   }
+  const baseBusqueda = visibles;
   visibles = visibles.filter(p => coincideBusqueda(p, busqueda));
+  // Si no hay nada exacto, mostramos los más parecidos (ej: "zapata freno trasera" encuentra "Zapata freno delantera")
+  let sonParecidos = false;
+  if(busqueda.trim() && visibles.length === 0){
+    const qp = bqPalabras(busqueda);
+    if(qp.length >= 2){
+      visibles = bqParecidos(baseBusqueda, textoBusquedaTienda, qp, 24);
+      sonParecidos = visibles.length > 0;
+    }
+  }
   // Los productos en oferta suben arriba de todo; el resto mantiene su orden habitual.
   visibles.sort((a, b) => (b.oferta ? 1 : 0) - (a.oferta ? 1 : 0));
   idsGridActual = visibles.map(p => p.id);
@@ -1044,6 +1160,12 @@ function renderGrid(){
     return;
   }
   grid.innerHTML = "";
+  if(sonParecidos){
+    const aviso = document.createElement("div");
+    aviso.style.cssText = "grid-column:1/-1; padding:10px 12px; text-align:center; color:#666; font-size:0.9rem;";
+    aviso.textContent = "No hay una coincidencia exacta. Te mostramos productos parecidos:";
+    grid.appendChild(aviso);
+  }
   visibles.forEach(p=>{
     const div = document.createElement("div");
     div.className = "card" + (p.oferta ? " oferta" : "");
@@ -1249,8 +1371,22 @@ async function buscarCatalogoVivo(busqueda){
     .limit(8);
   if(error) return;
 
+  // Búsqueda por palabras sueltas (tolera "de", plurales y orden): se trae por la palabra más larga
+  // y después se filtra acá con la búsqueda tolerante.
+  let porPalabras = [];
+  const qpVivo = bqPalabras(term);
+  if(qpVivo.length >= 1 && (parciales||[]).length < 8){
+    const clave = [...qpVivo].sort((a,b)=>b.length-a.length)[0];
+    const vs = bqVariantes(clave).filter(v=>v.length>=3);
+    if(vs.length){
+      const { data: porP } = await sb.from("Producto").select("codigo, descripcion, precio_usd, margen_pct")
+        .or(vs.map(v=>`descripcion.ilike.%${v}%`).join(",")).limit(80);
+      porPalabras = (porP||[]).filter(r => bqCoincide((r.codigo||"") + " " + (r.descripcion||""), qpVivo));
+    }
+  }
+
   const vistos = new Set();
-  const data = [...(exactos||[]), ...(parciales||[])].filter(p=>{
+  const data = [...(exactos||[]), ...(parciales||[]), ...porPalabras].filter(p=>{
     const clave = normalizarCodigo(p.codigo||"") + "|" + p.descripcion;
     if(vistos.has(clave)) return false;
     vistos.add(clave);
@@ -1866,6 +2002,12 @@ function cerrarModales(){
 }
 function abrirAdmin(){
   document.getElementById("admin-panel").classList.add("open");
+  if(esAdmin){
+    document.getElementById("admin-login").style.display = "none";
+    document.getElementById("admin-content").style.display = "block";
+    document.getElementById("f-margen-sugerido").value = margenSugerido || "";
+    renderAdminLista();
+  }
 }
 
 function abrirSelectorCamion(){
@@ -1958,8 +2100,9 @@ function coincideBusquedaPresupuesto(texto, nombre, codigo){
   const nom = normalizarBusqueda(nombre);
   const cod = normalizarBusqueda(codigo);
   const compacto = s => s.replace(/[\s\-_.]/g, "");
-  return nom.includes(t) || cod.includes(t) || compacto(cod).includes(compacto(t)) ||
-    t.split(/\s+/).every(palabra => nom.includes(palabra) || cod.includes(palabra));
+  if(nom.includes(t) || cod.includes(t) || compacto(cod).includes(compacto(t)) ||
+    t.split(/\s+/).every(palabra => nom.includes(palabra) || cod.includes(palabra))) return true;
+  return bqCoincide((nombre || "") + " " + (codigo || ""), bqPalabras(texto));
 }
 
 function renderCarrito(){
@@ -2602,7 +2745,14 @@ function renderAdminLista(){
   const buscadorAdmin = document.getElementById("buscador-admin");
   const qAdmin = buscadorAdmin ? buscadorAdmin.value : "";
   let mostrados = 0;
+  const cantSin = productos.filter(p => p.activo === false).length;
+  const bf = document.getElementById("btn-filtro-sinstock");
+  if(bf){
+    bf.textContent = "🔴 Solo sin stock (" + cantSin + ")";
+    bf.style.background = soloSinStock ? "#ffd0d0" : "#fff";
+  }
   productos.forEach(p=>{
+    if(soloSinStock && p.activo !== false) return;
     if(qAdmin.trim() && !coincideBusqueda({...p, nombre: (p.nombre||"") + " " + (p.rubro||"")}, qAdmin)) return;
     mostrados++;
     const row = document.createElement("div");
@@ -2625,6 +2775,25 @@ function renderAdminLista(){
     contador.textContent = qAdmin.trim()
       ? (mostrados === 0 ? "No se encontró ningún producto con esa búsqueda" : mostrados + " de " + productos.length + " productos")
       : productos.length + " productos cargados";
+  }
+}
+
+// Lista de productos "Sin stock" para acordarse de reponer (solo se ve en el panel del administrador)
+let soloSinStock = false;
+function toggleFiltroSinStock(){
+  soloSinStock = !soloSinStock;
+  renderAdminLista();
+}
+async function copiarListaSinStock(){
+  const sin = productos.filter(p => p.activo === false);
+  if(sin.length === 0){ alert("No hay productos marcados como Sin stock."); return; }
+  const texto = "SIN STOCK - para reponer (" + sin.length + ")\n" +
+    sin.map(p => "- " + (p.codigo ? p.codigo + " · " : "") + p.nombre + (p.rubro ? " (" + p.rubro + ")" : "")).join("\n");
+  try{
+    await navigator.clipboard.writeText(texto);
+    alert("Copiada la lista de " + sin.length + " productos sin stock. Pegala donde quieras (WhatsApp, notas...).");
+  }catch(e){
+    prompt("Copiá esta lista:", texto);
   }
 }
 
