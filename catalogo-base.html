@@ -1882,10 +1882,35 @@ function bqParecidos(lista, textoDe, qp, max){
           <button class="btn-agregar" style="flex:1; background:var(--amarillo-chillon); color:#1a1a1a;" onclick="agregarAPresupuesto('${p.id.replace(/'/g,"\\'")}'); cerrarDetalle();">🧾 Presup.</button>
           <button class="btn-agregar" style="flex:1; background:var(--naranja); color:#1a1a1a;" onclick="agregarVentaDia('${p.id.replace(/'/g,"\\'")}'); cerrarDetalle();">📋 Venta</button>
         </div>
+        <div id="detalle-foto" style="text-align:center; margin-top:12px;"></div>
       ` : ""}
     `;
+    if (logueado) mostrarBotonVerFoto(p);
     document.getElementById("fondo-detalle").classList.add("abierto");
     document.getElementById("panel-detalle").classList.add("abierto");
+  }
+
+  // ===== "Ver foto": si el producto tiene foto cargada en la tienda, se muestra el botón en la ficha =====
+  const CACHE_FOTOS = {}; // código normalizado -> url de la foto ("" = no tiene)
+  const normFoto = c => String(c || "").toUpperCase().replace(/[\s\-./]/g, "");
+  async function mostrarBotonVerFoto(p) {
+    const caja = document.getElementById("detalle-foto");
+    if (!caja || !p.codigo) return;
+    const clave = normFoto(p.codigo);
+    const pintar = (url) => {
+      const c = document.getElementById("detalle-foto");
+      if (!c || !url || c.dataset.prod !== String(p.id)) return;
+      c.innerHTML = `<a href="${url.replace(/"/g, "&quot;")}" target="_blank" rel="noopener" style="display:inline-block; background:var(--amarillo-chillon); color:#1a1a1a; font-weight:800; text-decoration:none; padding:10px 26px; border-radius:10px;">📷 Ver foto</a>`;
+    };
+    caja.dataset.prod = String(p.id);
+    if (clave in CACHE_FOTOS) { pintar(CACHE_FOTOS[clave]); return; }
+    try {
+      const { data, error } = await db.from("DistribuidoraTienda").select("codigo, foto_url, activo").in("codigo", [...new Set([p.codigo, String(p.codigo).trim(), clave, String(p.codigo).replace(/[\s]/g, ""), String(p.codigo).replace(/[\s\-]/g, "-")])]).limit(20);
+      if (error) throw error;
+      const fila = (data || []).find(r => r.foto_url && r.activo !== false && normFoto(r.codigo) === clave);
+      CACHE_FOTOS[clave] = fila ? fila.foto_url : "";
+    } catch (e) { return; } // si falla la consulta, simplemente no se muestra el botón
+    pintar(CACHE_FOTOS[clave]);
   }
 
   async function guardarStockDetalle(id) {
