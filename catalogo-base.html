@@ -91,6 +91,10 @@
     text-align: center;
   }
 
+  #bienvenida { text-align:center; padding:6px 18px 4px; }
+  #bienvenida h2 { margin:6px 0 4px; font-size:1.35rem; line-height:1.15; color:#fff; font-weight:800; }
+  #bienvenida p { margin:0 auto; max-width:420px; font-size:0.92rem; color:var(--texto-tenue); line-height:1.3; }
+  #bienvenida p.listo { color:var(--verde-stock); font-weight:600; }
   #login-box {
     background: var(--metal);
     border: 1px solid var(--metal-claro);
@@ -122,6 +126,19 @@
     font-size: 0.85rem;
   }
   #login-box button:hover { background: var(--amarillo); }
+  /* Tarjetas de dólar y margen (arriba, para que se entienda qué es cada número) */
+  #tarjetas-datos { display:flex; gap:8px; width:100%; margin-top:2px; }
+  #tarjetas-datos .config-box { flex:1 1 0; min-width:0; }
+  #login-box button.tarjeta {
+    width:100%; display:block; text-align:center; background:#242836; color:var(--texto);
+    border:1.5px solid var(--amarillo); border-radius:12px; padding:6px 6px 6px; cursor:pointer;
+    box-shadow:0 3px 12px rgba(0,0,0,0.4);
+  }
+  #login-box button.tarjeta:hover { background:#2c3142; }
+  .tarjeta .t-titulo { display:block; font-size:0.72rem; font-weight:800; line-height:1.1; color:#fff; }
+  .tarjeta .t-valor { display:block; font-size:1.25rem; font-weight:800; color:var(--amarillo-chillon); line-height:1.25; margin:2px 0; }
+  .tarjeta .t-sub { display:block; font-size:0.62rem; font-weight:500; color:var(--texto-tenue); line-height:1.15; }
+
   #estado-login {
     font-size: 0.78rem;
     color: var(--texto-tenue);
@@ -266,22 +283,41 @@
     margin-bottom: 16px;
   }
 
+  details.aviso { padding:8px 12px; }
+  .aviso-titulo { font-weight:700; color:#fff; font-size:0.85rem; cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; }
+  .aviso-titulo::-webkit-details-marker { display:none; }
+  details.aviso[open] .aviso-titulo { margin-bottom:8px; }
+  .ayuda-sec { font-weight:800; color:var(--amarillo-chillon); font-size:0.88rem; margin-top:2px; }
+  .ayuda-i { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:var(--amarillo-chillon); color:#1a1a1a; font-weight:900; display:inline-flex; align-items:center; justify-content:center; }
+  .paso { display:flex; gap:10px; align-items:flex-start; margin:7px 0; line-height:1.3; }
+  .paso b { color:#fff; }
+  .paso-n { flex:0 0 auto; width:22px; height:22px; border-radius:50%; background:var(--amarillo-chillon); color:#1a1a1a; font-weight:800; font-size:0.8rem; display:flex; align-items:center; justify-content:center; margin-top:1px; }
+
   .filtros {
     display: flex;
     gap: 10px;
     margin-bottom: 16px;
     flex-wrap: wrap;
   }
+  #btn-presupuesto-flotante, #btn-venta-flotante { transition: opacity .25s, transform .25s; }
+  .flot-oculto { opacity:0 !important; pointer-events:none !important; transform:scale(.7) !important; }
+  /* el botón "Tienda fotos" ocupa la esquina: el logo se corre para no quedar tapado */
+  @media (max-width: 700px) { .logo { padding-right: 62px; box-sizing: border-box; } .logo-img { max-width: 300px !important; } }
+  #buscar-titulo { font-size:1.05rem; font-weight:800; color:#fff; margin:4px 0 8px; text-align:center; }
   #buscador {
-    flex: 2;
+    flex: 1 1 100%;
     min-width: 200px;
-    background: var(--metal);
-    border: 1px solid var(--metal-claro);
-    color: var(--texto);
-    padding: 14px 16px;
-    border-radius: 8px;
-    font-size: 1.02rem;
+    background: #fff8d6;
+    border: 3px solid var(--amarillo-chillon);
+    color: #1a1a1a;
+    padding: 16px 16px;
+    border-radius: 12px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    box-shadow: 0 0 0 4px rgba(255,212,0,0.18), 0 4px 18px rgba(0,0,0,0.45);
   }
+  #buscador::placeholder { color:#7a6a1c; font-weight:500; }
+  #buscador:focus { outline:none; box-shadow: 0 0 0 5px rgba(255,212,0,0.45), 0 4px 18px rgba(0,0,0,0.45); }
   #filtro-categoria {
     flex: 1;
     min-width: 160px;
@@ -364,7 +400,7 @@
     thead { font-size: 0.8rem; }
     .num { font-size: 1.05rem; }
     .venta-sugerido { font-size: 1.15rem; }
-    #buscador, #filtro-categoria { font-size: 1.05rem; padding: 14px 16px; }
+    #filtro-categoria { font-size: 1.05rem; padding: 14px 16px; }
     .categoria-tag { font-size: 0.78rem; }
   }
 
@@ -605,21 +641,32 @@
   }
   #btn-tienda {
     position: fixed;
-    top: 14px;
-    right: 14px;
+    top: 6px;
+    right: 6px;
     z-index: 25;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 2px;
     background: var(--amarillo-chillon);
     color: #1a1a1a;
     text-decoration: none;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    width: 66px;
+    padding: 5px 3px 4px;
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(0,0,0,0.45);
+    font-weight: 800;
+    font-size: 0.66rem;
+    line-height: 1.05;
+    text-align: center;
+    animation: latidoTienda 2.4s ease-in-out infinite;
   }
-  #btn-tienda svg { width: 26px; height: 26px; }
+  @keyframes latidoTienda {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  #btn-tienda svg { width: 22px; height: 22px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -637,10 +684,16 @@
   </div>
   <a id="btn-tienda" href="https://chelosm.github.io/S-M-Motos/distribuidora-tienda.html" target="tienda-smmotos" rel="noopener" title="Ir a la tienda">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5.5A2 2 0 0 1 6.4 2h11.2a2 2 0 0 1 1.9 1.5L21 9"/><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V15h6v7"/></svg>
+    <span>Tienda<br>fotos</span>
   </a>
   <div class="logo">
     <img class="logo-img" src="logo-sm-motos.jpg" alt="S-M Motos">
     <small>DISTRIBUIDORA MAYORISTA · VENTA DE REPUESTOS Y ACCESORIOS</small>
+  </div>
+
+  <div id="bienvenida">
+    <h2>Bienvenido al catálogo mayorista de S-M Motos</h2>
+    <p id="bienvenida-texto">Iniciá sesión para ver precios en pesos con tu margen de ganancia incluido.</p>
   </div>
 
   <div id="login-box">
@@ -649,14 +702,24 @@
     <button onclick="cerrarSesion()" id="btn-salir" style="display:none; background:var(--metal-claro); color:var(--texto);">Salir</button>
     <span id="estado-login">Sin sesión — precios ocultos</span>
 
-    <!-- Control del dólar -->
-    <div class="config-box">
-      <button class="abrir" onclick="togglePanel('panel-dolar')">💲 <span id="valor-dolar-actual">1.00</span></button>
-    </div>
+    <div id="tarjetas-datos">
+      <!-- Control del dólar -->
+      <div class="config-box">
+        <button class="tarjeta" onclick="togglePanel('panel-dolar')">
+          <span class="t-titulo">💲 Dólar de hoy</span>
+          <span class="t-valor">$<span id="valor-dolar-actual">1.00</span></span>
+          <span class="t-sub">Para pasar USD a pesos · tocá para cambiarlo</span>
+        </button>
+      </div>
 
-    <!-- Control del margen de ganancia -->
-    <div class="config-box" id="caja-margen">
-      <button class="abrir" onclick="togglePanel('panel-margen')">📈 <span id="valor-margen-actual">30</span>%</button>
+      <!-- Control del margen de ganancia -->
+      <div class="config-box" id="caja-margen">
+        <button class="tarjeta" onclick="togglePanel('panel-margen')">
+          <span class="t-titulo">📈 Margen de ganancia</span>
+          <span class="t-valor"><span id="valor-margen-actual">30</span>%</span>
+          <span class="t-sub">Se suma al costo para armar tu precio de venta</span>
+        </button>
+      </div>
     </div>
     <!-- Ojo para tapar costo/margen frente a un cliente -->
     <button id="btn-ojo" class="abrir" onclick="toggleMostrarCostos()" style="font-size:1.1rem;" title="Mostrar/ocultar costo y margen">👁️</button>
@@ -670,18 +733,9 @@
 </header>
 
 <main>
-  <div class="aviso">
-    Catálogo S-M Motos — precios cargados en USD.  💲 = valor del dólar del día · 📈 = tu margen de ganancia.
-    <strong>Costo</strong> y <strong>Precio Venta Sugerido</strong> solo se ven con sesión de mayorista iniciada.
-    <br>
-    <span style="display:inline-flex; align-items:center; gap:6px; margin-top:6px;">
-      📶 Los productos se cargan en el momento desde internet — si no aparecen o ves un número raro de productos, <strong>refrescá la página</strong>.
-      <button onclick="location.reload()" title="Refrescar" style="background:var(--metal-claro); color:var(--texto); border:1px solid var(--amarillo); border-radius:50%; width:26px; height:26px; font-size:0.9rem; cursor:pointer; flex-shrink:0;">🔄</button>
-    </span>
-  </div>
-
+  <div id="buscar-titulo">🔍 Buscá tu artículo por código o nombre</div>
   <div class="filtros">
-    <input type="text" id="buscador" placeholder="Buscar por código o descripción..." oninput="renderTabla()">
+    <input type="text" id="buscador" placeholder="Ej: zapata freno, bujía, GM-0145" oninput="renderTabla()" autocomplete="off">
     <select id="filtro-proveedor" onchange="renderTabla()">
       <option value="">Todos los proveedores</option>
     </select>
@@ -689,6 +743,21 @@
       <option value="">Todas las categorías</option>
     </select>
   </div>
+
+  <details class="aviso" id="ayuda-precio">
+    <summary class="aviso-titulo"><span class="ayuda-i">?</span> ¿Dudas? Tocá acá: cómo funciona</summary>
+    <div class="ayuda-sec">💲 ¿Cómo se arma tu precio?</div>
+    <div class="paso"><span class="paso-n">1</span><span><b>Iniciá sesión</b> con tu clave de mayorista para ver los costos.</span></div>
+    <div class="paso"><span class="paso-n">2</span><span><b>Mirá tu costo:</b> el precio en dólares × el dólar de hoy + IVA = costo en pesos.</span></div>
+    <div class="paso"><span class="paso-n">3</span><span><b>Poné tu ganancia:</b> tocá el 📈 y elegí el porcentaje. Costo + tu ganancia = <b>precio de venta sugerido</b>.</span></div>
+    <div class="ayuda-sec" style="margin-top:12px;">📸 ¿Qué es "Tienda fotos"?</div>
+    <div class="paso"><span class="paso-n">1</span><span>Entrá con el botón amarillo <b>"Tienda fotos"</b> (arriba a la derecha) y buscá tus productos con foto.</span></div>
+    <div class="paso"><span class="paso-n">2</span><span>Si el producto viene en varios <b>colores</b>, elegí el color. Si tiene varios <b>modelos o medidas</b> (por ejemplo, la misma foto pero distinto largo), tocá <b>"Elegí el modelo"</b> y elegí el que necesitás.</span></div>
+    <div class="paso"><span class="paso-n">3</span><span>Poné la <b>cantidad</b> y tocá <b>"Agregar"</b>: el producto pasa al presupuesto.</span></div>
+    <div class="paso"><span class="paso-n">4</span><span>Cuando tengas todo cargado, tocá <b>"Ver presupuesto"</b> y <b>exportalo en Excel</b>, desde el celular o la compu.</span></div>
+  </details>
+
+
   <button id="btn-admin-producto" onclick="abrirEditorProducto()" style="display:none; width:100%; background:var(--metal-claro); color:var(--texto); border:1px solid var(--amarillo); font-weight:700; font-size:0.95rem; padding:12px; border-radius:8px; cursor:pointer; margin-bottom:12px;">✏️ Agregar / Modificar producto</button>
   <button onclick="abrirPresupuesto()" style="width:100%; background:var(--amarillo-chillon); color:#1a1a1a; border:none; font-weight:800; font-size:1.1rem; padding:14px; border-radius:8px; cursor:pointer; margin-bottom:12px;">🧾 Hacer Presupuesto</button>
   <button onclick="abrirPlanilla()" style="width:100%; background:var(--amarillo-chillon); color:#1a1a1a; border:none; font-weight:800; font-size:1.1rem; padding:14px; border-radius:8px; cursor:pointer; margin-bottom:16px;">📋 Planilla de Venta Diaria</button>
@@ -1069,13 +1138,13 @@
       }
     } catch (e) { /* si la tabla todavía no existe o falla, seguimos con el valor por defecto */ }
     document.getElementById("btn-ojo").textContent = mostrarCostos ? "👁️" : "🙈";
-    document.getElementById("caja-margen").style.display = mostrarCostos ? "inline-block" : "none";
+    document.getElementById("caja-margen").style.display = mostrarCostos ? "" : "none";
   }
 
   async function toggleMostrarCostos() {
     mostrarCostos = !mostrarCostos;
     document.getElementById("btn-ojo").textContent = mostrarCostos ? "👁️" : "🙈";
-    document.getElementById("caja-margen").style.display = mostrarCostos ? "inline-block" : "none";
+    document.getElementById("caja-margen").style.display = mostrarCostos ? "" : "none";
     renderTabla();
     try {
       await db.from("ConfigTienda").update({ precios_visibles: mostrarCostos }).eq("id", 1);
@@ -1346,6 +1415,18 @@
     window._tAvisoGrande = setTimeout(() => { el.style.display = "none"; }, 2600);
   }
 
+  // Los botones flotantes (💰 y 🧾) se ocultan mientras se está arriba de todo, para no tapar el buscador
+  function ajustarBotonesFlotantes() {
+    const arriba = window.scrollY < 260;
+    ["btn-presupuesto-flotante", "btn-venta-flotante"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle("flot-oculto", arriba);
+    });
+  }
+  window.addEventListener("scroll", ajustarBotonesFlotantes, { passive: true });
+  window.addEventListener("load", ajustarBotonesFlotantes);
+  ajustarBotonesFlotantes();
+
   async function iniciarSesion() {
     const password = document.getElementById("password").value;
     if (!password) {
@@ -1359,7 +1440,7 @@
       localStorage.setItem("sesionSMMotos", "true");
       actualizarUI();
       renderTabla();
-      mostrarDebug("Sesión iniciada correctamente.");
+      mostrarDebug("");
       avisoGrande("✅ Sesión iniciada", true);
       return;
     }
@@ -1384,7 +1465,7 @@
     logueado = true;
     actualizarUI();
     await cargarProductos();   // el administrador también ve los artículos del comercio
-    mostrarDebug("Sesión de administrador iniciada.");
+    mostrarDebug("");
     avisoGrande("✅ Sesión de administrador iniciada", true);
   }
 
@@ -1421,6 +1502,9 @@
     if (logueado) {
       estado.textContent = esAdmin ? "Sesión de administrador activa" : (esComercio ? "Sesión del comercio activa" : "Sesión activa");
       estado.classList.add("activo");
+      const bt = document.getElementById("bienvenida-texto");
+      bt.textContent = "Ya podés ver los precios en pesos con tu margen de ganancia incluido.";
+      bt.classList.add("listo");
       btnIngresar.textContent = "✓ Conectado";
       btnIngresar.classList.add("conectado");
       btnIngresar.disabled = true;
@@ -1430,6 +1514,9 @@
     } else {
       estado.textContent = "Sin sesión — precios ocultos";
       estado.classList.remove("activo");
+      const bt = document.getElementById("bienvenida-texto");
+      bt.textContent = "Iniciá sesión para ver precios en pesos con tu margen de ganancia incluido.";
+      bt.classList.remove("listo");
       btnIngresar.textContent = "Ingresar";
       btnIngresar.classList.remove("conectado");
       btnIngresar.disabled = false;
