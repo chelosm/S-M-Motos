@@ -1523,6 +1523,13 @@
     const btnIngresar = document.getElementById("btn-ingresar");
     const btnAdmin = document.getElementById("btn-admin-producto");
     // El botón de copia de seguridad es solo para el administrador
+    // el filtro de proveedores es solo para el administrador; si se oculta, se limpia para no dejar una selección invisible
+    const selProv = document.getElementById("filtro-proveedor");
+    if (selProv) {
+      const verProv = !!(logueado && esAdmin);
+      selProv.style.display = verProv ? "" : "none";
+      if (!verProv && selProv.value) { selProv.value = ""; try { renderTabla(); } catch (e) {} }
+    }
     document.getElementById("btn-respaldo").style.display = (logueado && esAdmin) ? "" : "none";
     document.getElementById("btn-respaldo-fotos").style.display = (logueado && esAdmin) ? "" : "none";
     document.getElementById("btn-historial").style.display = (logueado && esAdmin) ? "" : "none";
