@@ -450,17 +450,17 @@
 
 <div id="cart-bar">
   <div>
-    <span>🧾 Presupuesto</span>
-    <button onclick="abrirCarrito()">Ver presupuesto</button>
+    <span>🧾 Pedido</span>
+    <button onclick="abrirCarrito()">Ver pedido</button>
   </div>
 </div>
 
 <div id="cart-panel" onclick="if(event.target===this) cerrarModales()">
   <div class="sheet">
     <button class="cerrar-x" onclick="cerrarModales()">✕</button>
-    <h2>Tu presupuesto</h2>
+    <h2>Tu pedido</h2>
     <div id="nota-precios-carrito" style="display:none;font-size:0.8rem;color:var(--gris);margin:-6px 0 10px;">Precios a costo mayorista (sin ganancia)</div>
-    <input type="text" id="buscador-presupuesto" placeholder="🔍 Buscar en el presupuesto (código o nombre)..." oninput="renderCarrito()" autocomplete="off"
+    <input type="text" id="buscador-presupuesto" placeholder="🔍 Buscar en el pedido (código o nombre)..." oninput="renderCarrito()" autocomplete="off"
       style="width:100%;box-sizing:border-box;padding:10px;border:2px solid var(--naranja);border-radius:8px;font-size:0.9rem;margin-bottom:10px;">
     <div id="cart-items"></div>
     <div class="manual-add-box">
@@ -617,7 +617,7 @@ let cart = JSON.parse(localStorage.getItem("dt_cart") || "{}");
 // Formato: { clave: { unidades: N, packs: P, precio: X } }
 //  - "unidades" vale mientras la cantidad de packs siga siendo P (si se cambian
 //    los packs a propósito, se vuelve a calcular packs x unidades por pack).
-//  - "precio" vale hasta que se saque el ítem del presupuesto.
+//  - "precio" vale hasta que se saque el ítem del pedido.
 // El catálogo (catalogo-base.html) escribe en la misma clave del localStorage.
 function leerCambiosManuales(){
   try { return JSON.parse(localStorage.getItem("dt_cambios_manuales") || "{}"); }
@@ -982,9 +982,9 @@ async function cargarProductos(){
   renderGrid();
   if(esAdmin) renderAdminLista();
   // Cada vez que la tienda carga (incluida la actualización automática cada
-  // 30s), volvemos a escribir sus propios ítems en el presupuesto
+  // 30s), volvemos a escribir sus propios ítems en el pedido
   // compartido. Esto es "autocurativo": si la web llegó a pisar el
-  // presupuesto compartido con una copia vieja (ya arreglamos ese bug, pero
+  // pedido compartido con una copia vieja (ya arreglamos ese bug, pero
   // por las dudas), acá se reponen solos sin que el usuario tenga que hacer
   // nada ni volver a cargar productos a mano.
   sincronizarPresupuestoCompartido();
@@ -1135,7 +1135,7 @@ function renderGrid(){
   idsGridActual = visibles.map(p => p.id);
 
   // Las sugerencias de precio del proveedor son información interna (a veces precio de costo):
-  // solo se muestran si entraste al panel admin, nunca al público que arma su presupuesto.
+  // solo se muestran si entraste al panel admin, nunca al público que arma su pedido.
   // El precio que se sugiere es el que vos cargaste (precio de venta) más el margen que
   // vos mismo configures en el panel admin (por defecto 0%, o sea que no se le suma nada).
   const sugerenciasProveedor = buscarEnListaProveedor(busqueda);
@@ -1195,7 +1195,7 @@ function renderGrid(){
         const claveC = claveCarrito(p.id, c.nombre);
         const enCarrito = !!cart[claveC];
         return `<button type="button" class="chip-color${idxAbierto===idx?' activo':''}${enCarrito?' en-carrito':''}"
-          style="background:${c.hex};" title="${c.nombre}${enCarrito?' (en presupuesto)':''}"
+          style="background:${c.hex};" title="${c.nombre}${enCarrito?' (en pedido)':''}"
           onclick="toggleColorPanel(${p.id},${idx})"></button>`;
       }).join("");
       const paneles = p.colores.map((c,idx)=>{
@@ -1207,7 +1207,7 @@ function renderGrid(){
             <input type="number" id="qty-${p.id}-${idx}" value="1" min="1" inputmode="numeric" pattern="[0-9]*">
             <button onclick="cambiarQty('${p.id}-${idx}',1)">+</button>
           </div>
-          <button class="add-btn${cart[claveC]?' en-carrito':''}" onclick="agregarAlCarritoColor(${p.id},${idx})">${cart[claveC]?'✓ En presupuesto':'Agregar'}</button>
+          <button class="add-btn${cart[claveC]?' en-carrito':''}" onclick="agregarAlCarritoColor(${p.id},${idx})">${cart[claveC]?'✓ En pedido':'Agregar'}</button>
         </div>`;
       }).join("");
       bloqueSeleccion = `<div class="colores-row">${chips}</div>${paneles}`;
@@ -1269,7 +1269,7 @@ function renderGrid(){
             <input type="number" id="qty-prov-${codigoSeguro}" value="1" min="1" inputmode="numeric" pattern="[0-9]*">
             <button onclick="cambiarQty('prov-${codigoSeguro}',1)">+</button>
           </div>
-          <button class="add-btn${enCarrito?' en-carrito':''}" onclick="agregarAlCarritoProveedor('${codigoSeguro}','${item.codigo.replace(/'/g,"\\'")}')">${enCarrito?'✓ En presupuesto':'✏️ Agregar'}</button>
+          <button class="add-btn${enCarrito?' en-carrito':''}" onclick="agregarAlCarritoProveedor('${codigoSeguro}','${item.codigo.replace(/'/g,"\\'")}')">${enCarrito?'✓ En pedido':'✏️ Agregar'}</button>
         </div>`;
       grid.appendChild(div);
     });
@@ -1414,7 +1414,7 @@ function actualizarBotonesCarrito(){
     const id = btn.id.replace("add-btn-","");
     if(cart[id]){
       btn.classList.add("en-carrito");
-      btn.textContent = "✓ En presupuesto";
+      btn.textContent = "✓ En pedido";
     } else {
       btn.classList.remove("en-carrito");
       btn.textContent = "Agregar";
@@ -1425,7 +1425,7 @@ function actualizarBotonesCarrito(){
 // El carrito usa una clave simple "id" para productos sin color/variante,
 // "id|NombreColor" para color elegido, "id|v:INDICE" para variante de modelo elegida,
 // "prov|CODIGO" para un ítem de la lista de precios del proveedor (sin producto cargado),
-// y "custom|ID" para un ítem cargado a mano en el presupuesto (no existe como producto).
+// y "custom|ID" para un ítem cargado a mano en el pedido (no existe como producto).
 function claveCarrito(id, color){
   return color ? `${id}|${color}` : `${id}`;
 }
@@ -1470,7 +1470,7 @@ function itemCarrito(clave){
   if(o && typeof o.precio === "number") return Object.assign({}, it, { precio: o.precio, precioEditado: true });
   return it;
 }
-// En la sesión de administrador, el presupuesto de la tienda va a precio MAYORISTA (costo),
+// En la sesión de administrador, el pedido de la tienda va a precio MAYORISTA (costo),
 // igual que en la web. Las fotos de la tienda siguen mostrando el precio de venta sugerido.
 const EMAIL_ADMIN_TIENDA = "admin@smmotos.com";
 let sesionAdminCosto = false;
@@ -1542,12 +1542,12 @@ function agregarItemManual(){
   document.getElementById("manual-nombre").value = "";
   document.getElementById("manual-precio").value = "";
   document.getElementById("manual-cantidad").value = "1";
-  showToast("Ítem agregado al presupuesto");
+  showToast("Ítem agregado al pedido");
   renderCarrito();
 }
 
-// Editar el precio de una línea del presupuesto directamente (no toca el precio real del producto,
-// solo cómo queda reflejado en este presupuesto puntual — salvo en ítems manuales, que son 100% propios).
+// Editar el precio de una línea del pedido directamente (no toca el precio real del producto,
+// solo cómo queda reflejado en este pedido puntual — salvo en ítems manuales, que son 100% propios).
 function editarPrecioCarrito(clave, valor){
   const nuevo = parseFloat(valor);
   if(isNaN(nuevo) || nuevo < 0) return;
@@ -1633,7 +1633,7 @@ function verCostoProducto(id){
   }
   if(!cuerpo) cuerpo = `<div class="fila-costo venta"><span>Precio</span><span>${money(precioDe(p))}</span></div>`;
   panel.innerHTML = `<h3>${p.nombre}${p.codigo ? ' <small style="color:var(--gris);font-weight:400;">('+p.codigo+')</small>' : ''}</h3>${cuerpo}
-    ${cuerpo.includes("Tu costo") ? '<div class="nota-costo">El costo es lo que pagás vos. El precio de venta sugerido es el costo más la ganancia: podés cambiarlo a mano en tu presupuesto.</div>' : ''}
+    ${cuerpo.includes("Tu costo") ? '<div class="nota-costo">El costo es lo que pagás vos. El precio de venta sugerido es el costo más la ganancia: podés cambiarlo a mano en tu pedido.</div>' : ''}
     <button class="add-btn" style="margin-top:12px;width:100%;" onclick="cerrarCosto()">Cerrar</button>`;
   document.getElementById("overlay-costo").classList.add("abierto");
 }
@@ -1660,7 +1660,7 @@ function abrirSelectorModelo(id){
         <button type="button" onclick="cambiarQty('selmodelo-${id}-${idx}',1)">+</button>
       </div>
       <button type="button" class="add-btn${enCarrito?' en-carrito':''}" id="btn-add-selmodelo-${id}-${idx}"
-        onclick="agregarModeloDesdeSelector(${id},${idx})">${enCarrito?'✓ En presupuesto':'Agregar'}</button>
+        onclick="agregarModeloDesdeSelector(${id},${idx})">${enCarrito?'✓ En pedido':'Agregar'}</button>
     </div>`;
   }).join("");
   document.getElementById("selector-modelo-panel").classList.add("open");
@@ -1669,7 +1669,7 @@ function cerrarSelectorModelo(){
   document.getElementById("selector-modelo-panel").classList.remove("open");
 }
 
-// Agrega el modelo elegido directo al presupuesto compartido (mismo camino que
+// Agrega el modelo elegido directo al pedido compartido (mismo camino que
 // siempre: guardarCarrito() sincroniza con la web al toque). La ventana se deja
 // abierta para poder seguir eligiendo y agregando otros modelos del mismo
 // producto sin tener que volver a tocar la foto cada vez.
@@ -1684,7 +1684,7 @@ function agregarModeloDesdeSelector(id, idx){
   guardarCarrito();
   showToast(`${p.nombre} (${variante.modelo}) agregado`);
   const btn = document.getElementById(`btn-add-selmodelo-${id}-${idx}`);
-  if(btn){ btn.textContent = "✓ En presupuesto"; btn.classList.add("en-carrito"); }
+  if(btn){ btn.textContent = "✓ En pedido"; btn.classList.add("en-carrito"); }
   input.value = 1;
 }
 
@@ -1730,11 +1730,11 @@ function agregarAlCarrito(id){
   showToast(`${p.nombre} agregado`);
 }
 
-// ===== Presupuesto compartido: que borrar o agregar en la web o en la tienda se vea en las dos =====
+// ===== Pedido compartido: que borrar o agregar en la web o en la tienda se vea en las dos =====
 // Antes esta página se quedaba con el carrito "en memoria": si desde la web vaciabas el
-// presupuesto y volvías a la tienda, al tocar cualquier cosa la tienda volvía a guardar
+// pedido y volvías a la tienda, al tocar cualquier cosa la tienda volvía a guardar
 // lo viejo y reaparecía. Ahora, cada vez que volvés a esta pestaña (o cambia el
-// presupuesto en otra pestaña), se vuelve a leer lo que hay guardado.
+// pedido en otra pestaña), se vuelve a leer lo que hay guardado.
 const CLAVES_PRESUPUESTO = ["dt_cart", "dt_custom", "dt_cambios_manuales", "presupuestoSMMotos"];
 let _firmaCarrito = "";
 function firmaCarritoStorage(){
@@ -1778,10 +1778,10 @@ function guardarPresupuestoCompartido(arr){
   localStorage.setItem(CLAVE_PRESUPUESTO_COMPARTIDO, JSON.stringify(arr));
 }
 
-// Actualiza, dentro del presupuesto compartido, solo la parte que agregamos desde
+// Actualiza, dentro del pedido compartido, solo la parte que agregamos desde
 // esta página (la tienda). Lo que se agregó desde catalogo-base.html se deja intacto.
 function sincronizarPresupuestoCompartido(){
-  // Releemos el carrito guardado: si desde la web se vació el presupuesto, esta
+  // Releemos el carrito guardado: si desde la web se vació el pedido, esta
   // pestaña (aunque estuviera abierta) no tiene que volver a agregar lo viejo.
   try { cart = JSON.parse(localStorage.getItem("dt_cart") || "{}"); } catch(e) { /* seguimos con el que hay */ }
   try { customItems = JSON.parse(localStorage.getItem("dt_custom") || "{}"); } catch(e) { /* idem */ }
@@ -1807,7 +1807,7 @@ function sincronizarPresupuestoCompartido(){
 }
 
 // Ítems agregados desde catalogo-base.html: se muestran y se pueden editar
-// también desde acá, escribiendo directo al presupuesto compartido.
+// también desde acá, escribiendo directo al pedido compartido.
 function itemsDelCatalogoCompartidos(){
   return leerPresupuestoCompartido().filter(it => it.origen !== "tienda");
 }
@@ -1852,12 +1852,12 @@ function quitarDeCompartido(id){
 
 function actualizarBarra(){
   // La barra de abajo ya no muestra cantidad/total (podía verse distinto al total
-  // real del presupuesto compartido). El botón "Ver presupuesto" sigue mostrando
+  // real del pedido compartido). El botón "Ver pedido" sigue mostrando
   // el detalle correcto siempre.
 }
 
 // ===== STOCK: descontar lo vendido (solo administrador) =====
-// Guarda, por producto, cuántas unidades de este presupuesto ya se descontaron,
+// Guarda, por producto, cuántas unidades de este pedido ya se descontaron,
 // así apretar "Confirmar venta" dos veces no descuenta dos veces.
 const EMAIL_COMERCIO = "comercio@smmotos.com"; // usuario de la sesión del comercio (se crea en Supabase)
 let CAMPO_STOCK = "stock"; // "stock" (mayorista/admin) o "stock_comercio" (sesión comercio)
@@ -1870,10 +1870,10 @@ function leerStockConfirmado(){
 function limpiarStockConfirmado(){
   try { localStorage.setItem(CLAVE_STOCK_CONFIRMADO, "{}"); localStorage.setItem(CLAVE_STOCK_CONFIRMADO + "_comercio", "{}"); } catch(e){}
 }
-// cli = cliente de Supabase; items = ítems del presupuesto compartido.
+// cli = cliente de Supabase; items = ítems del pedido compartido.
 // Devuelve { idProducto: stockNuevo } con lo que se descontó, o null si no se hizo nada.
 async function confirmarVentaStock(cli, items, silencioso){
-  // silencioso = true: se usa al exportar el presupuesto; no pregunta ni interrumpe (salvo que falte stock o falle algo).
+  // silencioso = true: se usa al exportar el pedido; no pregunta ni interrumpe (salvo que falte stock o falle algo).
   const { data: ses } = await cli.auth.getSession();
   if(!(ses && ses.session)){
     if(silencioso) return null;
@@ -1909,7 +1909,7 @@ async function confirmarVentaStock(cli, items, silencioso){
     (r.data || []).forEach(p => { (porCodigo[p.codigo] = porCodigo[p.codigo] || []).push(p); });
   }
 
-  const necesita = {};     // idProducto -> unidades en el presupuesto
+  const necesita = {};     // idProducto -> unidades en el pedido
   const productos = {};    // idProducto -> fila
   const sinVincular = [];
   items.forEach(it => {
@@ -1973,7 +1973,7 @@ async function descontarStockAlExportar(){
   try{
     const resultado = await confirmarVentaStock(sb, leerPresupuestoCompartido(), true);
     if(resultado) showToast("✅ Stock descontado de " + Object.keys(resultado).length + " producto(s)");
-  }catch(e){ /* el descuento nunca debe impedir que se baje el presupuesto */ }
+  }catch(e){ /* el descuento nunca debe impedir que se baje el pedido */ }
 }
 
 async function confirmarVentaTienda(){
@@ -2091,7 +2091,7 @@ function toggleVerCamion(){
 function normalizarBusqueda(t){
   return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
-// ¿El ítem coincide con lo escrito en el buscador del presupuesto?
+// ¿El ítem coincide con lo escrito en el buscador del pedido?
 // Busca por nombre/descripción y por código (el código también sin importar espacios o guiones).
 function coincideBusquedaPresupuesto(texto, nombre, codigo){
   if(!texto) return true;
@@ -2169,7 +2169,7 @@ function renderCarrito(){
     cont.appendChild(div);
   });
   if(textoBusqueda.trim() && mostrados === 0){
-    cont.innerHTML = "<p style='color:#888;'>No hay productos en el presupuesto que coincidan con la búsqueda.</p>";
+    cont.innerHTML = "<p style='color:#888;'>No hay productos en el pedido que coincidan con la búsqueda.</p>";
   }
   document.getElementById("cart-total-2").textContent = money(total);
 }
@@ -2202,7 +2202,7 @@ function quitarDelCarrito(clave){
 }
 
 function vaciarCarrito(){
-  if(!confirm("¿Vaciar todo el presupuesto? Se van a borrar todos los productos cargados, tanto de la tienda como del catálogo.")) return;
+  if(!confirm("¿Vaciar todo el pedido? Se van a borrar todos los productos cargados, tanto de la tienda como del catálogo.")) return;
   cart = {};
   customItems = {};
   try { guardarCustomItems(); } catch(e) {}
@@ -2219,7 +2219,7 @@ function exportarExcel(){
   const claves = Object.keys(cart);
   const compartidos = itemsDelCatalogoCompartidos();
   if(claves.length === 0 && compartidos.length === 0){
-    showToast("No hay productos en el presupuesto");
+    showToast("No hay productos en el pedido");
     return;
   }
   descontarStockAlExportar();
@@ -2244,23 +2244,23 @@ function exportarExcel(){
     filas.push([it.cantidad, it.codigo || "", it.descripcion, money(it.precioUnitario), money(subtotal)]);
   });
   filas.push([]);
-  filas.push(["", "", "", "TOTAL PRESUPUESTO =", money(total)]);
+  filas.push(["", "", "", "TOTAL PEDIDO =", money(total)]);
 
   const hoja = XLSX.utils.aoa_to_sheet(filas);
   hoja["!cols"] = [{wch:6},{wch:13},{wch:56},{wch:14},{wch:15}];
 
   const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, hoja, "Presupuesto");
+  XLSX.utils.book_append_sheet(libro, hoja, "Pedido");
 
   const sello = new Date().toISOString().slice(0,16).replace("T","_").replace(":","");
   // Excel listo para imprimir en A4 (fila 3 = encabezado de la tabla)
   guardarExcelA4(libro, "Presupuesto_" + sello + ".xlsx", 3);
 }
 
-// Guarda el presupuesto en Excel ya configurado para imprimir en hoja A4
+// Guarda el pedido en Excel ya configurado para imprimir en hoja A4
 // vertical: ajustado al ancho de la hoja, márgenes chicos, encabezado de
 // la tabla repetido en cada hoja y numeración de páginas al pie.
-// Si algo falla, baja el Excel común para no perder el presupuesto.
+// Si algo falla, baja el Excel común para no perder el pedido.
 async function guardarExcelA4(libro, nombreArchivo, filaEncabezado) {
   try {
     if (typeof JSZip === "undefined") throw new Error("JSZip no disponible");
@@ -2315,7 +2315,7 @@ async function guardarExcelA4(libro, nombreArchivo, filaEncabezado) {
     // --- Libro: repetir la fila de encabezado en cada hoja impresa ---
     let libroXml = await archivoLibro.async("string");
     const nombreTitulos =
-      '<definedName name="_xlnm.Print_Titles" localSheetId="0">Presupuesto!$' + filaEncabezado + ":$" + filaEncabezado + "</definedName>";
+      '<definedName name="_xlnm.Print_Titles" localSheetId="0">Pedido!$' + filaEncabezado + ":$" + filaEncabezado + "</definedName>";
     if (libroXml.indexOf("<definedNames>") !== -1) {
       libroXml = libroXml.replace("<definedNames>", "<definedNames>" + nombreTitulos);
     } else {
@@ -2347,7 +2347,7 @@ function exportarImagen(){
   const claves = Object.keys(cart);
   const compartidos = itemsDelCatalogoCompartidos();
   if(claves.length === 0 && compartidos.length === 0){
-    showToast("No hay productos en el presupuesto");
+    showToast("No hay productos en el pedido");
     return;
   }
   descontarStockAlExportar();
@@ -2428,7 +2428,7 @@ async function generarPaginasPresupuesto(paginas, index, archivos){
 
 function compartirArchivosPresupuesto(archivos){
   if(navigator.canShare && navigator.canShare({files:archivos})){
-    navigator.share({files:archivos, title:"Presupuesto S-M Motos"}).catch(()=>{});
+    navigator.share({files:archivos, title:"Pedido S-M Motos"}).catch(()=>{});
   } else {
     archivos.forEach((file,i)=>{
       setTimeout(()=>{
@@ -2440,7 +2440,7 @@ function compartirArchivosPresupuesto(archivos){
     });
     showToast("Imágenes descargadas, se abre WhatsApp para enviarlas");
     setTimeout(()=>{
-      window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent("Hola! Te mando mi presupuesto de S-M Motos")}`, "_blank");
+      window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent("Hola! Te mando mi pedido de S-M Motos")}`, "_blank");
     }, archivos.length*400 + 600);
   }
 }
