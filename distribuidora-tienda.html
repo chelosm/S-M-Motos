@@ -131,6 +131,10 @@
     position:relative;
   }
   .card.oferta{border:2px solid var(--oferta);}
+  /* semáforo al costado de la imagen: verde = hay stock, rojo = sin stock (el producto sigue visible) */
+  .card.con-stock{border-left:9px solid #22c55e;}
+  .card.sin-stock{border-left:9px solid #ef4444;}
+  .tag-sinstock{position:absolute;top:8px;right:8px;z-index:3;background:#ef4444;color:#fff;font-weight:800;font-size:0.7rem;letter-spacing:.3px;padding:3px 8px;border-radius:6px;}
   .barra-orden{display:flex;gap:6px;justify-content:center;padding:5px;background:#111;width:100%;box-sizing:border-box;}
   .card.compacta .barra-orden{flex:1 1 100%;}
   .barra-orden button{flex:1;background:#F5B700;color:#000;border:none;border-radius:6px;padding:6px 0;font-size:1rem;font-weight:700;cursor:pointer;}
@@ -1085,7 +1089,7 @@ async function vincularCostosDelCatalogo(){
 
 function renderTabs(){
   const cont = document.getElementById("tabs");
-  const rubros = [...new Set(productos.filter(p=>p.activo!==false && p.foto_url).map(p=>p.rubro).filter(Boolean))].sort();
+  const rubros = [...new Set(productos.filter(p=>p.foto_url).map(p=>p.rubro).filter(Boolean))].sort();
   if(rubros.length === 0){
     cont.innerHTML = "";
     return;
@@ -1106,7 +1110,7 @@ function filtrarRubro(r){
 function renderGrid(){
   const grid = document.getElementById("grid");
   const busqueda = document.getElementById("buscador").value;
-  let visibles = productos.filter(p => p.activo !== false);
+  let visibles = productos.slice();   // los "Sin stock" también se muestran (con franja roja)
   if(verSoloCamion){
     visibles = visibles.filter(p => p.en_camion);
   } else if(busqueda.trim()){
@@ -1168,7 +1172,7 @@ function renderGrid(){
   }
   visibles.forEach(p=>{
     const div = document.createElement("div");
-    div.className = "card" + (p.oferta ? " oferta" : "");
+    div.className = "card" + (p.oferta ? " oferta" : "") + (p.activo === false ? " sin-stock" : " con-stock");
     const packTxt = p.pack_size > 1 ? `<div class="pack-info">Pack de ${p.pack_size} unidades${(preciosVisibles || esAdmin) ? ' &middot; Total: '+money(precioDe(p)*p.pack_size) : ''}</div>` : "";
     const tieneColores = Array.isArray(p.colores) && p.colores.length > 0;
     const tieneVariantes = Array.isArray(p.variantes) && p.variantes.length > 0;
@@ -1225,6 +1229,7 @@ function renderGrid(){
     if(tieneFoto){
       div.innerHTML = `
         ${p.oferta ? '<div class="badge-oferta">OFERTA</div>' : ''}
+        ${p.activo === false ? '<div class="tag-sinstock">SIN STOCK</div>' : ''}
         <img src="${fotoMostrada}" alt="${p.nombre}" onerror="this.style.opacity=0.3" onclick="verCostoProducto(${p.id})" style="cursor:pointer;">
         <div class="card-body">
           <h3>${p.nombre}${p.codigo ? ' <small style="color:var(--gris);font-weight:400;">('+p.codigo+')</small>' : ''}</h3>
@@ -1236,6 +1241,7 @@ function renderGrid(){
       div.className += " compacta";
       div.innerHTML = `
         ${p.oferta ? '<div class="badge-oferta">OFERTA</div>' : ''}
+        ${p.activo === false ? '<div class="tag-sinstock">SIN STOCK</div>' : ''}
         <div class="compacta-info">
           <h3>${p.nombre}${p.codigo ? ' <small style="color:var(--gris);font-weight:400;">('+p.codigo+')</small>' : ''}</h3>
           ${precioMostrado}
@@ -2031,7 +2037,7 @@ function cerrarSelectorCamion(){
 function renderSelectorCamion(){
   const cont = document.getElementById("camion-grid");
   const busqueda = document.getElementById("camion-buscador").value;
-  let conFoto = productos.filter(p => p.activo !== false && p.foto_url);
+  let conFoto = productos.filter(p => p.foto_url);
   if(busqueda.trim()) conFoto = conFoto.filter(p => coincideBusqueda(p, busqueda));
   if(conFoto.length === 0){
     cont.innerHTML = "<p style='color:#888;'>No se encontraron productos con foto.</p>";
