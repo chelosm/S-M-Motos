@@ -1681,7 +1681,7 @@ function bqEvaluar(texto, qp){
   const idx = bqIndice(texto);
   const esNum = w => /^\d+$/.test(w);
   const iTipo = qp.findIndex(w => !esNum(w));      // la primera palabra que no es número = tipo de repuesto (zapata, bujía...)
-  let ok = 0, score = 0, falloNum = false, falloTexto = false;
+  let ok = 0, score = 0, falloNum = false, falloTexto = false, tipoOk = true;
   qp.forEach((w, i) => {
     let nv = 0;
     for (const a of bqAlternativas(w)) nv = Math.max(nv, bqNivel(a, idx));
@@ -1689,11 +1689,13 @@ function bqEvaluar(texto, qp){
     if (nv > 0) { ok++; score += nv * peso; }
     else if (/\d/.test(w)) falloNum = true;
     else falloTexto = true;
+    if (i === iTipo && nv === 0) tipoOk = false;
   });
   if (ok === qp.length) return { tipo: "full", score };
   // "casi": está todo menos el número (ej. la zapata Osaka que no dice "110" en su descripción)
   if (qp.length >= 2 && falloNum && !falloTexto) return { tipo: "casi", score };
-  if (qp.length >= 2 && !falloNum && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
+  // "parecidos": tienen que tener sí o sí el repuesto que se pidió (la primera palabra), si no aparecen manijas cuando buscan zapatas
+  if (qp.length >= 2 && !falloNum && tipoOk && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
   return null;
 }
 function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
