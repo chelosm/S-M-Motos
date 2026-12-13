@@ -281,6 +281,8 @@
   }
 
   main { padding: 32px 24px; max-width: 1200px; margin: 0 auto; }
+  /* PC ancha: usa más ancho (antes quedaba en 1200px con bordes vacíos) */
+  @media (min-width: 1300px) { main { max-width: 1700px; } }
 
   .aviso {
     background: rgba(255,106,26,0.1);

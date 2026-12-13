@@ -407,6 +407,10 @@
     #cart-panel, #admin-panel, #camion-panel{align-items:center;}
     .sheet{border-radius:16px;max-height:80vh;}
   }
+  /* PC muy ancha: el contenido usa más ancho (antes quedaba en 1000px con bordes vacíos) */
+  @media (min-width: 1100px) {
+    #buscador-wrap, #tabs, #grid, #cart-bar > div{max-width:1600px;}
+  }
   /* ===== Puerta de acceso: solo con sesión iniciada en la web principal ===== */
   #puerta-acceso{display:none;min-height:100vh;align-items:center;justify-content:center;padding:24px;background:#f5f5f5;font-family:inherit;}
   body.sin-acceso > *:not(#puerta-acceso){display:none !important;}
