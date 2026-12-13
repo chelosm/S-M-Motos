@@ -701,7 +701,7 @@ let modeloAbierto = {}; // {productoId: indiceVarianteAbierto}
 // código, y nombre/código de sus variantes de modelo si tiene).
 // Así "zap fre 1" encuentra "Zapata freno 110", y buscar un código lo encuentra también.
 /* ===== BÚSQUEDA TOLERANTE (faltas de ortografía, plurales, "de/la/para") ===== */
-const BQ_VACIAS = new Set(["de","del","la","las","el","los","para","con","y","e","o","a","al","en","un","una","por","c","p","s","x"]);
+const BQ_VACIAS = new Set(["de","del","la","las","el","los","para","con","y","e","o","a","al","en","un","una","por","c","p","s","x","marca","marcas","modelo","tipo","linea"]);
 function bqNorm(s){ return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
 function bqPalabras(q){ return bqNorm(q).split(/[^a-z0-9]+/).filter(w => w && !BQ_VACIAS.has(w)); }
 // Variantes de una palabra: sin plural ("zapatas" -> "zapata", "luces" -> "luz")
@@ -755,22 +755,36 @@ function bqNivel(w, idx){
   if (w.length >= 5) for (const t of idx.fp) if (bqDist1(t, wf)) return 1;
   return 0;
 }
+const BQ_EQUIV = {
+  // Equivalencias: al buscar la palabra de la izquierda también valen las de la derecha.
+  // (Se pueden sumar más: "palabra": ["otra", "otra más"])
+  "110": ["smash"]
+};
+function bqAlternativas(w){ return [w].concat(BQ_EQUIV[w] || []); }
 function bqEvaluar(texto, qp){
   const idx = bqIndice(texto);
-  let ok = 0, score = 0, falla = false;
-  for (const w of qp) {
-    const nv = bqNivel(w, idx);
-    if (nv > 0) { ok++; score += nv; } else if (/\d/.test(w)) falla = true;
-  }
+  const esNum = w => /^\d+$/.test(w);
+  const iTipo = qp.findIndex(w => !esNum(w));      // la primera palabra que no es número = tipo de repuesto (zapata, bujía...)
+  let ok = 0, score = 0, falloNum = false, falloTexto = false;
+  qp.forEach((w, i) => {
+    let nv = 0;
+    for (const a of bqAlternativas(w)) nv = Math.max(nv, bqNivel(a, idx));
+    const peso = esNum(w) ? 1 : (i === iTipo ? 3 : 2);    // el tipo de repuesto pesa más; el número, menos
+    if (nv > 0) { ok++; score += nv * peso; }
+    else if (/\d/.test(w)) falloNum = true;
+    else falloTexto = true;
+  });
   if (ok === qp.length) return { tipo: "full", score };
-  if (qp.length >= 2 && !falla && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
+  // "casi": está todo menos el número (ej. la zapata Osaka que no dice "110" en su descripción)
+  if (qp.length >= 2 && falloNum && !falloTexto) return { tipo: "casi", score };
+  if (qp.length >= 2 && !falloNum && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
   return null;
 }
 function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
 // Los más parecidos (coinciden con parte de lo escrito), del mejor al peor
 function bqParecidos(lista, textoDe, qp, max){
   const out = [];
-  for (const it of lista) { const r = bqEvaluar(textoDe(it), qp); if (r) out.push({ it, score: r.score + (r.tipo === "full" ? 100 : 0) }); }
+  for (const it of lista) { const r = bqEvaluar(textoDe(it), qp); if (r) out.push({ it, score: r.score + (r.tipo === "full" ? 100 : r.tipo === "casi" ? 50 : 0) }); }
   out.sort((a, b) => b.score - a.score);
   return out.slice(0, max).map(x => x.it);
 }

@@ -1670,22 +1670,36 @@ function bqNivel(w, idx){
   if (w.length >= 5) for (const t of idx.fp) if (bqDist1(t, wf)) return 1;
   return 0;
 }
+const BQ_EQUIV = {
+  // Equivalencias: al buscar la palabra de la izquierda también valen las de la derecha.
+  // (Se pueden sumar más: "palabra": ["otra", "otra más"])
+  "110": ["smash"]
+};
+function bqAlternativas(w){ return [w].concat(BQ_EQUIV[w] || []); }
 function bqEvaluar(texto, qp){
   const idx = bqIndice(texto);
-  let ok = 0, score = 0, falla = false;
-  for (const w of qp) {
-    const nv = bqNivel(w, idx);
-    if (nv > 0) { ok++; score += nv; } else if (/\d/.test(w)) falla = true;
-  }
+  const esNum = w => /^\d+$/.test(w);
+  const iTipo = qp.findIndex(w => !esNum(w));      // la primera palabra que no es número = tipo de repuesto (zapata, bujía...)
+  let ok = 0, score = 0, falloNum = false, falloTexto = false;
+  qp.forEach((w, i) => {
+    let nv = 0;
+    for (const a of bqAlternativas(w)) nv = Math.max(nv, bqNivel(a, idx));
+    const peso = esNum(w) ? 1 : (i === iTipo ? 3 : 2);    // el tipo de repuesto pesa más; el número, menos
+    if (nv > 0) { ok++; score += nv * peso; }
+    else if (/\d/.test(w)) falloNum = true;
+    else falloTexto = true;
+  });
   if (ok === qp.length) return { tipo: "full", score };
-  if (qp.length >= 2 && !falla && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
+  // "casi": está todo menos el número (ej. la zapata Osaka que no dice "110" en su descripción)
+  if (qp.length >= 2 && falloNum && !falloTexto) return { tipo: "casi", score };
+  if (qp.length >= 2 && !falloNum && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
   return null;
 }
 function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
 // Los más parecidos (coinciden con parte de lo escrito), del mejor al peor
 function bqParecidos(lista, textoDe, qp, max){
   const out = [];
-  for (const it of lista) { const r = bqEvaluar(textoDe(it), qp); if (r) out.push({ it, score: r.score + (r.tipo === "full" ? 100 : 0) }); }
+  for (const it of lista) { const r = bqEvaluar(textoDe(it), qp); if (r) out.push({ it, score: r.score + (r.tipo === "full" ? 100 : r.tipo === "casi" ? 50 : 0) }); }
   out.sort((a, b) => b.score - a.score);
   return out.slice(0, max).map(x => x.it);
 }
@@ -4264,6 +4278,161 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     document.getElementById("caja-inicial").value = "0";
     renderPlanilla();
   }
+</script>
+
+
+<!-- ===== CHELITO: asistente que ayuda a encontrar el repuesto (sin inteligencia artificial: usa el buscador de la web) ===== -->
+<style>
+  #chelito-btn{position:fixed;left:14px;bottom:18px;z-index:44;display:flex;align-items:center;gap:8px;background:var(--amarillo-chillon,#FFD60A);color:#111;border:none;border-radius:999px;padding:7px 14px 7px 7px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.5);font-size:.9rem;cursor:pointer;font-family:inherit}
+  #chelito-btn .av, #chelito .cab .av{width:34px;height:34px;border-radius:50%;background:#111;color:#FFD60A;display:flex;align-items:center;justify-content:center;font-size:1.2rem}
+  #chelito{display:none;position:fixed;left:10px;right:10px;bottom:10px;top:60px;z-index:44;background:#1e2230;border:1.5px solid #FFD60A;border-radius:16px;flex-direction:column;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.6);font-family:inherit;color:#fff}
+  #chelito.abierto{display:flex}
+  #chelito .cab{background:#FFD60A;color:#111;padding:10px 12px;display:flex;align-items:center;gap:10px;font-weight:800}
+  #chelito .cab small{display:block;font-weight:600;font-size:.7rem;opacity:.75}
+  #chelito .cab .x{margin-left:auto;background:none;border:none;font-size:1.3rem;font-weight:800;cursor:pointer;color:#111;padding:4px 8px}
+  #chelito .msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+  #chelito .bur{max-width:88%;padding:9px 12px;border-radius:14px;font-size:.88rem;line-height:1.3;word-wrap:break-word}
+  #chelito .bur.ch{background:#2e3447;color:#fff;border-bottom-left-radius:4px;align-self:flex-start}
+  #chelito .bur.yo{background:#FFD60A;color:#111;border-bottom-right-radius:4px;align-self:flex-end;font-weight:600}
+  #chelito .prod{background:#262b3b;border:1px solid #3a4157;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:.8rem}
+  #chelito .prod b{color:#FFD60A;cursor:pointer}
+  #chelito .prod .pr{color:#4ade80;font-weight:800;font-size:.95rem;margin-top:2px}
+  #chelito .prod .acc{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  #chelito .bt{background:#FFD60A;color:#111;font-weight:800;border:none;border-radius:6px;padding:5px 10px;font-size:.75rem;cursor:pointer;font-family:inherit}
+  #chelito .bt.v{background:#fb923c}
+  #chelito .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  #chelito .chips button{background:none;border:1px solid #FFD60A;color:#FFD60A;border-radius:999px;padding:5px 11px;font-size:.78rem;cursor:pointer;font-family:inherit}
+  #chelito .ent{display:flex;gap:6px;padding:8px;border-top:1px solid #3a4157}
+  #chelito .ent input{flex:1;min-width:0;background:#111;color:#fff;border:1px solid #3a4157;border-radius:999px;padding:10px 14px;font-size:.9rem;font-family:inherit}
+  #chelito .ent button{background:#FFD60A;color:#111;border:none;border-radius:999px;padding:0 16px;font-weight:800;font-size:1rem;cursor:pointer}
+  @media (min-width:700px){ #chelito{right:auto;width:400px;top:auto;height:620px;max-height:calc(100vh - 90px);left:18px;bottom:18px} }
+</style>
+<button id="chelito-btn" onclick="chelitoAbrir()" aria-label="Abrir a Chelito, el asistente"><span class="av">🏍️</span>Chelito</button>
+<div id="chelito" role="dialog" aria-label="Chelito, asistente de búsqueda">
+  <div class="cab"><div class="av">🏍️</div><div>Chelito<small>Te ayudo a encontrar tu repuesto</small></div><button class="x" onclick="chelitoCerrar()" aria-label="Cerrar">✕</button></div>
+  <div class="msgs" id="chelito-msgs"></div>
+  <form class="ent" onsubmit="chelitoEnviar(event)">
+    <input type="text" id="chelito-input" placeholder="Escribí lo que buscás…" autocomplete="off" enterkeyhint="search">
+    <button type="submit">➤</button>
+  </form>
+</div>
+<script>
+/* CHELITO — reglas que se pueden editar acá mismo */
+const CHELITO_REGLAS = {
+  // Medidas que usan muchísimas motos distintas: si el cliente busca solo con esto, Chelito pregunta el modelo o la marca.
+  ambiguos: ["125", "150", "200"],
+  // Palabras que ya dicen de qué moto se trata (si aparece alguna, no hace falta preguntar).
+  modelos: ["honda","yamaha","suzuki","kawasaki","zanella","gilera","motomel","corven","keller","mondial","appia","beta","bajaj","kymco","voge","cg","titan","xr","xre","cb","biz","wave","twister","tornado","falcon","ybr","fz","xtz","crypton","rx","zb","sapucai","smash","rouser","ns","pulsar","skua","blitz","strato","due","vx","max","guerrero","gn","gsx","ax","dr","storm","sonic","fx","xl","cbx"],
+  // Opciones que ofrece Chelito cuando pregunta (texto del botón → lo que se agrega a la búsqueda).
+  sugerencias: [["Honda CG / Titan", "honda cg"], ["Yamaha YBR / FZ", "yamaha"], ["Zanella", "zanella"], ["Gilera", "gilera"], ["Motomel", "motomel"], ["Corven", "corven"], ["Keller", "keller"], ["Bajaj Rouser", "rouser"]]
+};
+(function(){
+  const $ = id => document.getElementById(id);
+  let saludado = false, ultimaConsulta = "";
+  const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const fmt = n => n.toLocaleString("es-AR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  function ajustarTeclado(){
+    const vv = window.visualViewport, p = $("chelito");
+    if(!vv || !p || window.innerWidth >= 700) return;
+    if(p.classList.contains("abierto")){ p.style.top = (vv.offsetTop + 8) + "px"; p.style.height = (vv.height - 16) + "px"; p.style.bottom = "auto"; }
+  }
+  if(window.visualViewport){ visualViewport.addEventListener("resize", ajustarTeclado); visualViewport.addEventListener("scroll", ajustarTeclado); }
+  function bajar(){ const m = $("chelito-msgs"); m.scrollTop = m.scrollHeight; }
+  function burbuja(html, quien){ const d = document.createElement("div"); d.className = "bur " + (quien === "yo" ? "yo" : "ch"); d.innerHTML = html; $("chelito-msgs").appendChild(d); bajar(); return d; }
+  function chips(lista){ // lista de [texto, accion]
+    const d = document.createElement("div"); d.className = "chips";
+    lista.forEach(([t, fn]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = fn; d.appendChild(b); });
+    return d;
+  }
+  window.chelitoAbrir = function(){
+    $("chelito").classList.add("abierto"); $("chelito-btn").style.display = "none"; ajustarTeclado();
+    if(!saludado){
+      saludado = true;
+      const b = burbuja("¡Hola! Soy <b>Chelito</b> 👋<br>Contame qué repuesto buscás, como se lo dirías a un vendedor. Por ejemplo: <i>zapata freno trasera smash osaka</i>.");
+      b.appendChild(chips([["Cómo hago el pedido", () => responder("cómo hago el pedido")], ["Hablar con Marcelo o Guillermo", () => responder("whatsapp")]]));
+    }
+    setTimeout(() => { try { $("chelito-input").focus(); } catch(e){} }, 120);
+  };
+  window.chelitoCerrar = function(){ $("chelito").classList.remove("abierto"); $("chelito-btn").style.display = "flex"; };
+  window.chelitoEnviar = function(ev){
+    ev.preventDefault();
+    const inp = $("chelito-input"), t = inp.value.trim();
+    if(!t) return;
+    inp.value = ""; burbuja(esc(t), "yo"); responder(t);
+  };
+  function ayuda(t){
+    const n = bqNorm(t);
+    if(/\b(whatsapp|contacto|telefono|celular|marcelo|guillermo|hablar)\b/.test(n))
+      return 'Podés escribirnos por WhatsApp:<div class="chips"><a href="https://wa.me/5492235923638" target="_blank" rel="noopener" style="text-decoration:none"><button type="button">Marcelo Pintos</button></a><a href="https://wa.me/5492235245623" target="_blank" rel="noopener" style="text-decoration:none"><button type="button">Guillermo Pintos</button></a></div>';
+    if(/\b(como (hago|mando|envio|armo)|pedido|excel)\b/.test(n))
+      return "Es fácil 🙂<br>1) Buscá el producto y tocá <b>🧾 Pedido</b> (o <b>Agregar</b> acá en el chat).<br>2) Cuando termines, tocá <b>Ver pedido</b>.<br>3) Descargalo en <b>Excel</b> y mandalo por WhatsApp.";
+    return null;
+  }
+  function responder(t){
+    const a = ayuda(t);
+    if(a){ burbuja(a); return; }
+    buscarYMostrar(t, false);
+  }
+  function puntuar(q){
+    const qp = bqPalabras(q);
+    if(!qp.length) return { qp, lista: [] };
+    const sinEsp = q.replace(/\s+/g, "").toLowerCase();
+    const lista = [];
+    PRODUCTOS.forEach(p => {
+      const cod = (p.codigo || "").toLowerCase().replace(/\s+/g, "");
+      let sc = null, tipo = null;
+      if(sinEsp.length >= 3 && cod.includes(sinEsp)) { sc = 1000; tipo = "full"; }
+      else { const r = bqEvaluar(p.codigo + " " + (p.descripcion || "") + " " + (p.proveedor || ""), qp); if(r){ sc = r.score + (r.tipo === "full" ? 100 : r.tipo === "casi" ? 50 : 0); tipo = r.tipo; } }
+      if(sc !== null) lista.push({ p, sc, tipo });
+    });
+    lista.sort((x, y) => y.sc - x.sc);
+    return { qp, lista };
+  }
+  function hayQueAclarar(qp){
+    return qp.some(w => CHELITO_REGLAS.ambiguos.indexOf(w) >= 0) && !qp.some(w => CHELITO_REGLAS.modelos.indexOf(w) >= 0);
+  }
+  function buscarYMostrar(q, sinAclarar){
+    ultimaConsulta = q;
+    if(!PRODUCTOS || !PRODUCTOS.length){ burbuja("Todavía estoy cargando el catálogo, probá de nuevo en unos segundos 🙏"); return; }
+    const { qp, lista } = puntuar(q);
+    if(!qp.length){ burbuja("No te entendí bien 😅 Escribime qué repuesto buscás, por ejemplo: <i>bujía cg 150</i>."); return; }
+    if(!sinAclarar && hayQueAclarar(qp)){
+      const num = qp.find(w => CHELITO_REGLAS.ambiguos.indexOf(w) >= 0);
+      const b = burbuja("Hay muchísimas motos de <b>" + esc(num) + "</b> 😅<br>¿De qué <b>modelo o marca</b> es? Así te muestro el repuesto justo:");
+      const botones = CHELITO_REGLAS.sugerencias.map(([txt, agrega]) => [txt, () => { burbuja(esc(txt), "yo"); buscarYMostrar(q + " " + agrega, true); }]);
+      botones.push(["Mostrame igual lo de " + num, () => buscarYMostrar(q, true)]);
+      b.appendChild(chips(botones));
+      bajar(); return;
+    }
+    if(!lista.length){
+      const b = burbuja("No encontré nada con eso 🤔<br>Probá con menos palabras (por ejemplo solo el repuesto y la moto), o escribile a Marcelo o Guillermo.");
+      b.appendChild(chips([["Hablar por WhatsApp", () => responder("whatsapp")]]));
+      return;
+    }
+    const mejorExacto = lista[0].tipo === "full";
+    if(mejorExacto) { for(let i = lista.length - 1; i >= 0; i--) if(lista[i].tipo !== "full") lista.splice(i, 1); }   // si hay coincidencias exactas, no se mezclan con las parecidas
+    const top = lista.slice(0, 5);
+    const b = burbuja((mejorExacto ? "Encontré esto" : "No encontré justo eso, esto es lo más parecido") + (lista.length > 5 ? " (los " + top.length + " mejores de " + lista.length + ")" : "") + ":");
+    top.forEach(({ p, tipo }) => {
+      const costoConIva = p.precio_usd * valorDolar * (1 + IVA);
+      const venta = costoConIva * (1 + margenDe(p) / 100);
+      const idq = "'" + String(p.id).replace(/'/g, "\\'") + "'";
+      const d = document.createElement("div"); d.className = "prod";
+      d.innerHTML = '<b onclick="abrirDetalle(' + idq + ')">' + esc(p.codigo) + "</b> · " + esc(p.descripcion || "") +
+        (logueado ? '<div class="pr">$' + fmt(redondearA50(venta)) + '</div><div class="acc"><button class="bt" onclick="agregarAPresupuesto(' + idq + ')">+ Agregar al pedido</button><button class="bt v" onclick="agregarVentaDia(' + idq + ')">📋 Venta</button></div>'
+                   : '<div class="pr" style="color:#aaa;font-weight:600">Iniciá sesión para ver el precio</div>');
+      b.appendChild(d);
+    });
+    const opciones = [];
+    if(lista.length > top.length) opciones.push(["Ver los " + lista.length + " en la tabla", () => {
+      const bu = document.getElementById("buscador"); bu.value = ultimaConsulta; bu.dispatchEvent(new Event("input", { bubbles: true }));
+      chelitoCerrar(); setTimeout(() => { const t = document.querySelector("table"); if(t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+    }]);
+    opciones.push(["Buscar otra cosa", () => { try { $("chelito-input").focus(); } catch(e){} }]);
+    b.appendChild(chips(opciones));
+    bajar();
+  }
+})();
 </script>
 
 </body>
