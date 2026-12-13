@@ -139,6 +139,15 @@
   .tarjeta .t-valor { display:block; font-size:1.25rem; font-weight:800; color:var(--amarillo-chillon); line-height:1.25; margin:2px 0; }
   .tarjeta .t-sub { display:block; font-size:0.62rem; font-weight:500; color:var(--texto-tenue); line-height:1.15; }
 
+  #caja-dolar { position:absolute; top:3px; left:8px; z-index:5; }
+  button.tarjeta-mini {
+    background:transparent; color:var(--texto-tenue); border:1px solid rgba(255,255,255,0.18);
+    border-radius:999px; padding:3px 9px; font-size:0.72rem; font-family:inherit; font-weight:600; cursor:pointer;
+    line-height:1.2; white-space:nowrap;
+  }
+  button.tarjeta-mini:hover { color:#fff; border-color:var(--amarillo); background:transparent; }
+  .tarjeta-mini .mini-ico { font-size:0.7rem; margin-right:2px; opacity:.8; }
+
   #estado-login {
     font-size: 0.78rem;
     color: var(--texto-tenue);
@@ -453,10 +462,12 @@
     background: var(--amarillo-chillon);
     color: #1a1a1a;
     border: none;
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
+    padding: 0;
     border-radius: 50%;
-    font-size: 1.4rem;
+    font-size: 0.78rem;
+    font-weight: 800;
     box-shadow: 0 4px 16px rgba(0,0,0,0.5);
     cursor: pointer;
     z-index: 20;
@@ -698,6 +709,12 @@
       <path d="M480 256c-17.7 0-32 14.3-32 32c0 8.4 3.2 16 8.5 21.7L432 320h-45.3l-25.4-88.9c-3-10.5-12.6-17.7-23.5-17.7H272l-16-32h48c8.8 0 16-7.2 16-16s-7.2-16-16-16h-64c-6.1 0-11.6 3.4-14.3 8.9s-2.1 12 1.5 16.9l25.9 51.9L232 272h-72l-33.9-45.3c-9-12-23.1-19-38.1-19H64c-8.8 0-16 7.2-16 16s7.2 16 16 16h24c5 0 9.8 2.3 12.8 6.4L128 288H64c-35.3 0-64 28.7-64 64s28.7 64 64 64s64-28.7 64-64c0-6.7-1-13.1-2.9-19.2L160 304h56l64 64h72l16-32h64c17.7 0 32-14.3 32-32c0-8.4-3.2-16-8.5-21.7L480 288c17.7 0 32-14.3 32-32s-14.3-32-32-32zM64 384c-17.7 0-32-14.3-32-32s14.3-32 32-32s32 14.3 32 32s-14.3 32-32 32z"/>
     </svg>
   </div>
+  <!-- Dólar: chiquito, arriba a la izquierda (solo el número) -->
+  <div id="caja-dolar" class="config-box">
+    <button class="tarjeta-mini" onclick="togglePanel('panel-dolar')" title="Dólar de hoy · tocá para cambiarlo">
+      <span class="mini-ico">💲</span>$<span id="valor-dolar-actual">1.00</span>
+    </button>
+  </div>
   <a id="btn-tienda" href="https://chelosm.github.io/S-M-Motos/distribuidora-tienda.html" target="tienda-smmotos" rel="noopener" title="Ir a la tienda">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5.5A2 2 0 0 1 6.4 2h11.2a2 2 0 0 1 1.9 1.5L21 9"/><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V15h6v7"/></svg>
     <span>Tienda<br>fotos</span>
@@ -719,15 +736,6 @@
     <span id="estado-login">Sin sesión — precios ocultos</span>
 
     <div id="tarjetas-datos">
-      <!-- Control del dólar -->
-      <div class="config-box">
-        <button class="tarjeta" onclick="togglePanel('panel-dolar')">
-          <span class="t-titulo">💲 Dólar de hoy</span>
-          <span class="t-valor">$<span id="valor-dolar-actual">1.00</span></span>
-          <span class="t-sub">Para pasar USD a pesos · tocá para cambiarlo</span>
-        </button>
-      </div>
-
       <!-- Control del margen de ganancia -->
       <div class="config-box" id="caja-margen">
         <button class="tarjeta" onclick="togglePanel('panel-margen')">
@@ -736,6 +744,7 @@
           <span class="t-sub">Se suma al costo para armar tu precio de venta</span>
         </button>
       </div>
+
     </div>
     <!-- Ojo para tapar costo/margen frente a un cliente -->
     <button id="btn-ojo" class="abrir" onclick="toggleMostrarCostos()" style="font-size:1.1rem;" title="Mostrar/ocultar costo y margen">👁️</button>
@@ -902,7 +911,7 @@
 <!-- Botón flotante del carrito -->
 <!-- Botón flotante del pedido -->
 <button id="btn-presupuesto-flotante" onclick="abrirPresupuesto()">
-  🧾
+  Pedido
   <span id="contador-presupuesto" style="display:none;">0</span>
 </button>
 
