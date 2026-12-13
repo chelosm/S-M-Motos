@@ -529,7 +529,7 @@
         <input type="text" id="f-nombre" placeholder="Nombre del producto">
         <input type="text" id="f-codigo" placeholder="Código del producto (opcional)" onchange="buscarPrecioProveedor()">
         <small id="f-codigo-hint" style="color:var(--gris);display:block;margin:-4px 0 8px;"></small>
-        <input type="text" id="f-linea" list="lista-lineas" placeholder="Línea (ej: Motos, Bicis) — vacío = Motos">
+        <input type="text" id="f-linea" list="lista-lineas" placeholder="Línea (ej: Motos, Bicis). Para varias: Motos, Bicis — vacío = Motos">
         <datalist id="lista-lineas"></datalist>
         <input type="text" id="f-rubro" placeholder="Rubro (ej: Repuestos, Accesorios, LED, Bulonería)">
 
@@ -674,11 +674,17 @@ function conMargen(precioCosto){
 let rubroActivo = "";
 let lineaActiva = "";
 const LINEA_BASE = "Motos";
-function lineaDe(p){ return ((p && p.linea) || LINEA_BASE).toString().trim() || LINEA_BASE; }
+// Un producto puede estar en varias líneas a la vez: se escriben separadas por coma (ej: "Motos, Bicis").
+function lineasDe(p){
+  const l = ((p && p.linea) || "").toString().split(/[,\/]/).map(x=>x.trim()).filter(Boolean);
+  return l.length ? l : [LINEA_BASE];
+}
+function enLinea(p, nombre){ return lineasDe(p).some(l => l.toLowerCase() === nombre.toLowerCase()); }
+function lineaDe(p){ return lineasDe(p)[0]; }
 function mismaLinea(a,b){ return a.toLowerCase() === b.toLowerCase(); }
 function listaLineas(){
   const vistas = {}, out = [];
-  productos.filter(p=>p.foto_url).forEach(p=>{ const l = lineaDe(p); if(!vistas[l.toLowerCase()]){ vistas[l.toLowerCase()] = 1; out.push(l); } });
+  productos.filter(p=>p.foto_url).forEach(p=>{ lineasDe(p).forEach(l=>{ if(!vistas[l.toLowerCase()]){ vistas[l.toLowerCase()] = 1; out.push(l); } }); });
   out.sort((a,b)=> mismaLinea(a,LINEA_BASE) ? -1 : mismaLinea(b,LINEA_BASE) ? 1 : a.localeCompare(b));
   return out;
 }
@@ -1136,7 +1142,7 @@ async function vincularCostosDelCatalogo(){
 function renderTabs(){
   renderLineas();
   const cont = document.getElementById("tabs");
-  const rubros = [...new Set(productos.filter(p=>p.foto_url && (!lineaActiva || mismaLinea(lineaDe(p), lineaActiva))).map(p=>p.rubro).filter(Boolean))].sort();
+  const rubros = [...new Set(productos.filter(p=>p.foto_url && (!lineaActiva || enLinea(p, lineaActiva))).map(p=>p.rubro).filter(Boolean))].sort();
   if(rubros.length === 0){
     cont.innerHTML = "";
     return;
@@ -1151,7 +1157,7 @@ function renderTabs(){
 function renderLineas(){
   const cont = document.getElementById("lineas");
   const dl = document.getElementById("lista-lineas");
-  if(dl){ const todas = [...new Set(productos.map(lineaDe))]; if(!todas.some(l=>mismaLinea(l,LINEA_BASE))) todas.unshift(LINEA_BASE); dl.innerHTML = todas.map(l=>`<option value="${l}">`).join(""); }
+  if(dl){ const todas = []; productos.forEach(x=>lineasDe(x).forEach(l=>{ if(!todas.some(t=>mismaLinea(t,l))) todas.push(l); })); if(!todas.some(l=>mismaLinea(l,LINEA_BASE))) todas.unshift(LINEA_BASE); dl.innerHTML = todas.map(l=>`<option value="${l}">`).join(""); }
   const ls = listaLineas();
   if(ls.length < 2){ cont.innerHTML = ""; lineaActiva = ""; return; }   // con una sola línea no se muestra nada
   if(!lineaActiva || !ls.some(l=>mismaLinea(l, lineaActiva))) lineaActiva = ls[0];
@@ -1178,11 +1184,11 @@ function renderGrid(){
     // Si hay una búsqueda activa, ignoramos la pestaña/categoría y buscamos en todo
     // el catálogo de la tienda (incluye productos sin foto y sin categoría asignada).
   } else if(rubroActivo){
-    visibles = visibles.filter(p => p.rubro === rubroActivo && p.foto_url && (!lineaActiva || mismaLinea(lineaDe(p), lineaActiva)));
+    visibles = visibles.filter(p => p.rubro === rubroActivo && p.foto_url && (!lineaActiva || enLinea(p, lineaActiva)));
   } else {
     // En "Destacados" sin buscar nada, mostramos solo los destacados (oferta) para que cargue
     // más rápido — para ver el resto, hay que elegir una categoría o buscar algo.
-    visibles = visibles.filter(p => p.oferta && p.foto_url && (!lineaActiva || mismaLinea(lineaDe(p), lineaActiva)));
+    visibles = visibles.filter(p => p.oferta && p.foto_url && (!lineaActiva || enLinea(p, lineaActiva)));
   }
   const baseBusqueda = visibles;
   visibles = visibles.filter(p => coincideBusqueda(p, busqueda));
@@ -2711,7 +2717,7 @@ async function agregarProducto(){
     foto_url = url;
   }
 
-  const linea = (document.getElementById("f-linea").value || "").trim();
+  const linea = (document.getElementById("f-linea").value || "").split(/[,\/]/).map(x=>x.trim()).filter(Boolean).join(", ");
   const extra = {};
   if(hayColumnaLinea()) extra.linea = (!linea || mismaLinea(linea, LINEA_BASE)) ? null : linea;
   else if(linea && !mismaLinea(linea, LINEA_BASE)){
