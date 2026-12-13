@@ -179,8 +179,8 @@
 <div id="loginBox">
   <h2>S-M Motos</h2>
   <p style="color:#666;font-size:.9rem;">Cuenta Corriente de Clientes</p>
-  <input type="password" id="passInput" placeholder="Contraseña" inputmode="text">
-  <button class="btn" onclick="intentarLogin()" style="width:100%;">Ingresar</button>
+  <input type="password" id="passInput" placeholder="Contraseña de administrador" inputmode="text" autocomplete="current-password" onkeydown="if(event.key==='Enter')intentarLogin()">
+  <button class="btn" id="loginBtn" onclick="intentarLogin()" style="width:100%;">Ingresar</button>
   <div id="loginError"></div>
 </div>
 
@@ -485,7 +485,7 @@
 /* ---------- CONFIG ---------- */
 const SUPABASE_URL = "https://lzozlxxcnkqznnuueuxd.supabase.co";
 const SUPABASE_KEY = "sb_publishable_pX8-nV0ceP1Q5CWPl2baiA_S9BSCDq6";
-const PASSWORD = "chelo1234";
+const ADMIN_EMAIL = "admin@smmotos.com"; // usuario administrador de Supabase (el mismo de la web)
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -532,6 +532,7 @@ async function abrirEstadisticas(){
   const inp = document.getElementById('estMes');
   if(!inp.value){ const h=new Date(); inp.value = h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0'); }
   document.getElementById('estContenido').innerHTML = '<div class="card">Cargando...</div>';
+  if(!(await haySesion())){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); return; }
   try{
     const cl = await traerTodo('clientes','id,nombre'); estNomCli = {}; cl.forEach(c=>estNomCli[c.id]=c.nombre);
     const pv = await traerTodo('proveedores','id,nombre'); estNomProv = {}; pv.forEach(c=>estNomProv[c.id]=c.nombre);
@@ -685,24 +686,56 @@ function exportarExcelEstadisticas(){
   XLSX.writeFile(wb, 'Estadisticas_SM_Motos_'+mes+'.xlsx');
 }
 
-/* ---------- LOGIN ---------- */
-function intentarLogin(){
-  const val = document.getElementById('passInput').value;
-  if(val === PASSWORD){
-    document.getElementById('loginBox').classList.add('hidden');
-    document.getElementById('app').classList.remove('hidden');
-    document.getElementById('mFecha').valueAsDate = new Date();
-    document.getElementById('pFecha').valueAsDate = new Date();
-    cargarValorDolarGuardado();
-    cargarClientes();
-  } else {
-    document.getElementById('loginError').textContent = "Contraseña incorrecta";
-  }
+/* ---------- LOGIN (usuario administrador real de Supabase) ---------- */
+function mostrarApp(){
+  document.getElementById('loginBox').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('mFecha').valueAsDate = new Date();
+  document.getElementById('pFecha').valueAsDate = new Date();
+  cargarValorDolarGuardado();
+  cargarClientes();
 }
-function cerrarSesion(){
+function mostrarLogin(aviso){
   document.getElementById('app').classList.add('hidden');
   document.getElementById('loginBox').classList.remove('hidden');
   document.getElementById('passInput').value = '';
+  document.getElementById('loginError').textContent = aviso || '';
+}
+async function intentarLogin(){
+  const pass = document.getElementById('passInput').value;
+  const err = document.getElementById('loginError');
+  const btn = document.getElementById('loginBtn');
+  if(!pass){ err.textContent = 'Escribí la contraseña'; return; }
+  btn.disabled = true; err.textContent = 'Verificando...';
+  try{
+    const {data, error} = await sb.auth.signInWithPassword({email: ADMIN_EMAIL, password: pass});
+    if(error || !data || !data.session){ err.textContent = 'Contraseña incorrecta'; return; }
+    err.textContent = '';
+    mostrarApp();
+  }catch(e){
+    err.textContent = 'No se pudo conectar. Revisá internet.';
+  }finally{ btn.disabled = false; }
+}
+async function cerrarSesion(){
+  try{ await sb.auth.signOut(); }catch(e){}
+  mostrarLogin('');
+}
+/* Si ya había una sesión de administrador abierta en este navegador, entra directo */
+async function revisarSesionInicial(){
+  try{
+    const {data} = await sb.auth.getSession();
+    if(data && data.session && data.session.user && data.session.user.email === ADMIN_EMAIL){ mostrarApp(); }
+  }catch(e){}
+}
+/* Si la sesión se vence o se cierra en otra pestaña, vuelve al login (así nunca se ve una lista vacía por error) */
+sb.auth.onAuthStateChange((evento)=>{
+  if(evento === 'SIGNED_OUT'){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); }
+});
+async function haySesion(){
+  try{
+    const {data} = await sb.auth.getSession();
+    return !!(data && data.session);
+  }catch(e){ return false; }
 }
 
 /* ---------- FORMATO ---------- */
@@ -884,6 +917,7 @@ function renderAvisoDeuda(){
 }
 
 async function cargarClientes(){
+  if(!(await haySesion())){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); return; }
   const {data: listaClientes, error: e1} = await sb.from('clientes').select('id,nombre').order('nombre');
   if(e1){ console.error(e1); return; }
 
@@ -1135,6 +1169,7 @@ function mostrarTabProv(cual){
 }
 
 async function cargarProveedores(){
+  if(!(await haySesion())){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); return; }
   const {data: listaProveedores, error: e1} = await sb.from('proveedores').select('id,nombre').order('nombre');
   if(e1){ console.error(e1); return; }
 
@@ -1492,8 +1527,8 @@ function abrirEdicionCliente(id){
 function abrirEdicionProveedor(id){
   const m = movimientosProveedor.find(x=>x.id===id);
   if(!m) return;
-  edicionActual = {id, tipo:'proveedor', esUsd};
   const esUsd = (m.moneda || 'ARS') === 'USD';
+  edicionActual = {id, tipo:'proveedor', esUsd};
   document.getElementById('modalEditarTitulo').textContent = 'Editar movimiento';
   document.getElementById('eNumeroFacturaLabel').classList.remove('hidden');
   document.getElementById('eNumeroFactura').classList.remove('hidden');
@@ -1698,6 +1733,7 @@ function exportarExcelClientes(){
   XLSX.writeFile(wb, `clientes_saldos_${fechaHoy}.xlsx`);
 }
 
+revisarSesionInicial();
 </script>
 </body>
 </html>
