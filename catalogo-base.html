@@ -698,6 +698,8 @@
   #btn-tienda svg { width: 22px; height: 22px; }
 
   /* ===== Clientes de la web: ingreso, registro y panel del administrador ===== */
+  #btn-salir { background:#d93025 !important; color:#fff !important; font-weight:800 !important; }
+  #btn-salir:hover { background:#b3261e !important; }
   #btn-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--amarillo) !important; }
   #btn-panel-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--verde-stock) !important; display:none; }
   #badge-pend { background:var(--naranja); color:#1a1a1a; border-radius:20px; padding:1px 7px; font-size:0.72rem; font-weight:800; margin-left:4px; }
@@ -714,6 +716,9 @@
   .cl-caja { background:var(--metal); border:1px solid var(--metal-claro); border-radius:12px; padding:14px; }
   .cl-caja label { display:block; font-size:0.8rem; color:var(--texto-tenue); margin:10px 0 4px; }
   .cl-caja input, #pc-buscar { width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:#fff; border-radius:8px; padding:12px; font-size:16px; }
+  .cl-pw { position:relative; }
+  .cl-pw input { padding-right:54px !important; }
+  .cl-ojo { position:absolute; right:2px; top:50%; transform:translateY(-50%); background:none; border:none; font-size:1.35rem; padding:8px 12px; cursor:pointer; line-height:1; }
   .cl-ayuda { font-size:0.74rem; color:var(--texto-tenue); margin-top:4px; }
   .cl-btn { display:block; width:100%; text-align:center; background:var(--amarillo-chillon); color:#1a1a1a; font-weight:800; border:none; border-radius:9px; padding:13px; margin-top:16px; font-size:1rem; cursor:pointer; }
   .cl-btn:disabled { opacity:0.6; cursor:default; }
@@ -758,7 +763,7 @@
     <label for="cl-dni">DNI o CUIT (solo números)</label>
     <input type="text" id="cl-dni" inputmode="numeric" autocomplete="username" maxlength="13" onkeydown="if(event.key==='Enter')clientesIngresar()">
     <label for="cl-pass">Contraseña</label>
-    <input type="password" id="cl-pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')clientesIngresar()">
+    <div class="cl-pw"><input type="password" id="cl-pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')clientesIngresar()"><button type="button" class="cl-ojo" onclick="verClave('cl-pass', this)" aria-label="Mostrar contraseña">👁️</button></div>
     <button class="cl-btn" id="cl-btn-ingresar" onclick="clientesIngresar()">Ingresar</button>
     <div class="cl-mini">¿Olvidaste tu contraseña? <a href="https://wa.me/5492235923638?text=Hola%2C%20olvid%C3%A9%20mi%20contrase%C3%B1a%20del%20cat%C3%A1logo%20mayorista" target="_blank" rel="noopener">Escribinos por WhatsApp</a></div>
   </div>
@@ -776,10 +781,10 @@
     <input type="text" id="cl-r-loc" autocomplete="address-level2" maxlength="60">
     <div id="cl-r-claves">
       <label for="cl-r-pass1">Elegí una contraseña</label>
-      <input type="password" id="cl-r-pass1" autocomplete="new-password">
+      <div class="cl-pw"><input type="password" id="cl-r-pass1" autocomplete="new-password"><button type="button" class="cl-ojo" onclick="verClave('cl-r-pass1', this)" aria-label="Mostrar contraseña">👁️</button></div>
       <div class="cl-ayuda">Mínimo 8 caracteres. Anotala: es solo tuya.</div>
       <label for="cl-r-pass2">Repetí la contraseña</label>
-      <input type="password" id="cl-r-pass2" autocomplete="new-password">
+      <div class="cl-pw"><input type="password" id="cl-r-pass2" autocomplete="new-password"><button type="button" class="cl-ojo" onclick="verClave('cl-r-pass2', this)" aria-label="Mostrar contraseña">👁️</button></div>
     </div>
     <button class="cl-btn" id="cl-btn-registro" onclick="clientesRegistrar()">Solicitar acceso</button>
   </div>
@@ -1682,7 +1687,17 @@
   function cerrarModalClientes() {
     document.getElementById("fondo-clientes").classList.remove("abierto");
     document.getElementById("modal-clientes").classList.remove("abierto");
-    ["cl-pass", "cl-r-pass1", "cl-r-pass2"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+    ["cl-pass", "cl-r-pass1", "cl-r-pass2"].forEach(id => { const e = document.getElementById(id); if (e) { e.value = ""; e.type = "password"; } });
+    document.querySelectorAll(".cl-ojo").forEach(b => { b.textContent = "👁️"; b.setAttribute("aria-label", "Mostrar contraseña"); });
+  }
+  // El ojito: muestra u oculta lo que se escribe en la contraseña
+  function verClave(id, btn) {
+    const i = document.getElementById(id);
+    const ver = i.type === "password";
+    i.type = ver ? "text" : "password";
+    btn.textContent = ver ? "🙈" : "👁️";
+    btn.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
+    i.focus();
   }
   function cambiarTabClientes(t) {
     modoCompletar = false;
