@@ -1363,7 +1363,7 @@
       document.getElementById("valor-dolar-actual").textContent = nuevo.toFixed(2);
       document.getElementById("input-dolar").value = nuevo;
       renderTabla();
-      if (antes > 1) avisoDolar("💲 Dólar actualizado: $" + antes + " → $" + nuevo + ". Lo que ya estaba cargado en el pedido conserva su precio.");
+      if (antes > 1 && esAdmin) avisoDolar("💲 Dólar actualizado: $" + antes + " → $" + nuevo + ". Lo que ya estaba cargado en el pedido conserva su precio.");
     } catch (e) { /* sin conexión o API caída: se queda con el último valor */ }
   }
   function cambiarDolarAuto(activo) {
@@ -1373,6 +1373,8 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && Date.now() - ultimaConsultaDolar > 30 * 60 * 1000) actualizarDolarAuto();
   });
+  // Con la web abierta y a la vista, el dólar se vuelve a consultar solo cada 1 hora (sin recargar la página).
+  setInterval(() => { if (document.visibilityState === "visible") actualizarDolarAuto(); }, 60 * 60 * 1000);
 
   // El margen se comparte con la tienda (tabla ConfigTienda) para que los clientes
   // vean los mismos precios de venta que en la web. Solo lo sube el administrador.
@@ -2234,12 +2236,12 @@ function bqParecidos(lista, textoDe, qp, max){
   // ===== ACTUALIZACIÓN AUTOMÁTICA =====
   // Bajar los ~9.300 productos pesa varios MB. Antes se hacía cada 30
   // segundos con la pestaña abierta (aunque nadie la mirara) y eso gastaba
-  // el cupo de datos gratis de Supabase. Ahora: solo cada 10 minutos, solo
-  // si la pestaña se está viendo, y al volver a la pestaña si pasaron más de
-  // 10 minutos. Para ver un cambio ya mismo está el botón 🔄 de la página.
+  // el cupo de datos gratis de Supabase. Ahora: solo cada 1 hora, solo
+  // si la pestaña se está viendo, y al volver a la pestaña si pasó más de
+  // 1 hora. Para ver un cambio ya mismo está el botón 🔄 de la página.
   // Si el admin tiene abierto el panel de "Agregar / Modificar producto",
   // nos salteamos esa vuelta para no interrumpirlo.
-  const INTERVALO_ACTUALIZACION_MS = 10 * 60 * 1000;
+  const INTERVALO_ACTUALIZACION_MS = 60 * 60 * 1000;   // cada 1 hora (antes 10 min)
   function actualizarCatalogoSiHaceFalta() {
     if (document.hidden) return;
     if (document.getElementById("panel-editor").classList.contains("abierto")) return;
