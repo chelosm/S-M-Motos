@@ -906,9 +906,33 @@ function controlesOrden(p){
     <button type="button" title="Poner último" onclick="moverProducto(${p.id},'ultimo')">⏭</button>
   </div>`;
 }
+// Si dos productos tienen el MISMO número de orden, al "correrlos" uno al lado del otro no pasa
+// nada (se intercambian dos números iguales). Para evitarlo, la primera vez que se detecta eso
+// se renumeran todos con lugares únicos, respetando el orden que ya se ve en pantalla.
+async function normalizarOrdenSiHaceFalta(){
+  const vistos = new Set();
+  let hayRepetidos = false;
+  productos.forEach(x=>{ const v = ordenEfectivo(x); if(vistos.has(v)) hayRepetidos = true; vistos.add(v); });
+  if(!hayRepetidos) return true;
+  const cambios = [];
+  productos.forEach((x,i)=>{ const nuevo = (i + 1) * 10; if(x.orden !== nuevo) cambios.push([x, nuevo]); });
+  showToast("Ordenando por primera vez, un momento…");
+  for(let i = 0; i < cambios.length; i += 25){
+    const tanda = cambios.slice(i, i + 25);
+    const resp = await Promise.all(tanda.map(([x,v]) => sb.from("DistribuidoraTienda").update({orden: v}).eq("id", x.id)));
+    const fallo = resp.find(r => r.error);
+    if(fallo){
+      alert("No se pudo guardar el orden. Si dice que falta la columna 'orden', hay que correr el SQL de orden en Supabase.\n\n" + fallo.error.message);
+      return false;
+    }
+    tanda.forEach(([x,v]) => { x.orden = v; });
+  }
+  return true;
+}
 async function moverProducto(id, accion){
   const p = productos.find(x=>x.id === id);
   if(!p) return;
+  if(!(await normalizarOrdenSiHaceFalta())) return;
   // Se mueve dentro de su grupo visible: destacados con destacados, el resto con el resto.
   const grupo = idsGridActual.map(i=>productos.find(x=>x.id === i)).filter(x=>x && !!x.oferta === !!p.oferta);
   const pos = grupo.findIndex(x=>x.id === id);
@@ -933,7 +957,7 @@ async function moverProducto(id, accion){
     return;
   }
   cambios.forEach(([x, v]) => { x.orden = v; });
-  productos.sort((a,b)=>ordenEfectivo(a)-ordenEfectivo(b));
+  productos.sort((a,b)=>(ordenEfectivo(a)-ordenEfectivo(b)) || ((a._i||0)-(b._i||0)));
   renderGrid();
   if(esAdmin) renderAdminLista();
 }
@@ -999,7 +1023,7 @@ async function cargarProductos(){
   // Orden elegido a mano (columna "orden"); los productos sin orden quedan al final,
   // en el orden en que se cargaron.
   productos.forEach((p,i)=>{ p._i = i; });
-  productos.sort((a,b)=>ordenEfectivo(a)-ordenEfectivo(b));
+  productos.sort((a,b)=>(ordenEfectivo(a)-ordenEfectivo(b)) || ((a._i||0)-(b._i||0)));
   // Los costos se cruzan ANTES de dibujar, para que ningún precio se vea "viejo"
   // ni siquiera un instante (ahora es rápido: tandas en paralelo y con memoria).
   await vincularCostosDelCatalogo();
