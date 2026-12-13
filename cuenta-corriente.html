@@ -838,13 +838,14 @@ function calcularAntiguedadDeuda(movs){
     c.dias = null; c.estado = 'verde';
     if(!(c.saldo > 0)) return;
     const lotes = [];
+    let credito = 0; // pagos hechos antes de la venta: se aplican a la próxima venta
     (porCliente[c.id]||[]).forEach(m=>{
-      let pagos = (Number(m.deposito)||0)+(Number(m.cheque)||0)+(Number(m.echeq)||0)+(Number(m.pago)||0);
+      credito += (Number(m.deposito)||0)+(Number(m.cheque)||0)+(Number(m.echeq)||0)+(Number(m.pago)||0);
       const v = Number(m.venta)||0;
-      if(v > 0) lotes.push({fecha:m.fecha, monto:v}); else pagos += -v;
-      while(pagos > 0.005 && lotes.length){
-        if(lotes[0].monto <= pagos + 0.005){ pagos -= lotes[0].monto; lotes.shift(); }
-        else { lotes[0].monto -= pagos; pagos = 0; }
+      if(v > 0) lotes.push({fecha:m.fecha, monto:v}); else credito += -v;
+      while(credito > 0.005 && lotes.length){
+        if(lotes[0].monto <= credito + 0.005){ credito -= lotes[0].monto; lotes.shift(); }
+        else { lotes[0].monto -= credito; credito = 0; }
       }
     });
     if(!lotes.length) return;
