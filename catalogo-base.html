@@ -944,7 +944,7 @@
       <input type="text" id="vc-manual-descripcion" placeholder="Producto (a mano)" style="width:100%; margin-bottom:8px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
       <div style="display:flex; gap:8px;">
         <input type="number" id="vc-manual-cantidad" placeholder="Cant." value="1" min="1" style="width:70px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
-        <input type="text" inputmode="numeric" id="vc-manual-precio" placeholder="Precio unitario $" oninput="formatearMonto(this)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+        <input type="text" inputmode="numeric" id="vc-manual-precio" placeholder="Precio unitario $" oninput="formatearMonto(this,event)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
         <button onclick="agregarManualAVentaEnCurso()" style="background:var(--amarillo); color:#1a1a1a; border:none; font-weight:700; padding:8px 14px; border-radius:5px;">Agregar</button>
       </div>
     </div>
@@ -997,7 +997,7 @@
       <input type="text" id="manual-descripcion" placeholder="Descripción" style="width:100%; margin-bottom:8px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
       <div style="display:flex; gap:8px;">
         <input type="number" id="manual-cantidad" placeholder="Cant." value="1" min="1" style="width:70px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
-        <input type="number" id="manual-precio" placeholder="Precio $" min="0" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+        <input type="text" inputmode="decimal" id="manual-precio" placeholder="Precio $" oninput="formatearMonto(this,event)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
         <button onclick="agregarItemManual()" style="background:var(--amarillo); color:#1a1a1a; border:none; font-weight:700; padding:8px 14px; border-radius:5px;">Agregar</button>
       </div>
     </div>
@@ -1027,7 +1027,7 @@
 
   <div style="text-align:left; margin-bottom:12px;">
     <label style="font-size:0.85rem; display:block;">Precio unitario (podés bajarlo si vendiste más barato)
-      <input type="number" inputmode="decimal" id="precio-unitario-forma-pago" min="0" step="0.01" oninput="actualizarTotalDesdePrecio()" style="width:100%; background:var(--asfalto); border:1px solid var(--amarillo); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px; font-weight:700;">
+      <input type="text" inputmode="decimal" id="precio-unitario-forma-pago" oninput="formatearMonto(this,event);actualizarTotalDesdePrecio()" style="width:100%; background:var(--asfalto); border:1px solid var(--amarillo); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px; font-weight:700;">
     </label>
   </div>
 
@@ -1042,13 +1042,13 @@
   <div style="font-size:0.78rem; color:var(--texto-tenue); text-align:left; margin-bottom:8px;">O combiná varios métodos (la suma debe dar el total):</div>
   <div style="text-align:left; margin-bottom:6px;">
     <label style="font-size:0.85rem; display:block; margin-bottom:8px;">💵 Efectivo
-      <input type="number" inputmode="numeric" id="pago-split-efectivo" min="0" placeholder="0" oninput="actualizarRestoFormaPago()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
+      <input type="text" inputmode="decimal" id="pago-split-efectivo" placeholder="0" oninput="formatearMonto(this,event);actualizarRestoFormaPago()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
     </label>
     <label style="font-size:0.85rem; display:block; margin-bottom:8px;">📲 Transferencia (MP)
-      <input type="number" inputmode="numeric" id="pago-split-transferencia" min="0" placeholder="0" oninput="actualizarRestoFormaPago()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
+      <input type="text" inputmode="decimal" id="pago-split-transferencia" placeholder="0" oninput="formatearMonto(this,event);actualizarRestoFormaPago()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
     </label>
     <label style="font-size:0.85rem; display:block; margin-bottom:8px;">💳 Crédito / Débito
-      <input type="number" inputmode="numeric" id="pago-split-tarjeta" min="0" placeholder="0" oninput="actualizarRestoFormaPago()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
+      <input type="text" inputmode="decimal" id="pago-split-tarjeta" placeholder="0" oninput="formatearMonto(this,event);actualizarRestoFormaPago()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
     </label>
   </div>
   <div id="resto-forma-pago" style="font-size:0.85rem; font-weight:700; margin-bottom:14px;"></div>
@@ -1086,7 +1086,7 @@
     </div>
 
     <label style="font-size:0.85rem; display:block; margin-bottom:16px;">💰 Caja inicial (efectivo al empezar el día)
-      <input type="number" id="caja-inicial" min="0" value="0" oninput="guardarPlanillaLocal()" style="width:100%; background:var(--asfalto); border:1px solid var(--amarillo); color:var(--texto); padding:10px; border-radius:5px; margin-top:4px; font-size:1rem;">
+      <input type="text" inputmode="decimal" id="caja-inicial" value="0" oninput="formatearMonto(this,event);guardarPlanillaLocal()" style="width:100%; background:var(--asfalto); border:1px solid var(--amarillo); color:var(--texto); padding:10px; border-radius:5px; margin-top:4px; font-size:1rem;">
     </label>
 
     <div style="font-weight:700; color:var(--amarillo); margin-bottom:8px;">Ventas del día</div>
@@ -1095,7 +1095,7 @@
       <input type="text" id="venta-manual-descripcion" placeholder="Producto vendido (manual)" style="width:100%; margin-bottom:8px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
       <div style="display:flex; gap:8px;">
         <input type="number" id="venta-manual-cantidad" placeholder="Cant." value="1" min="1" style="width:70px; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
-        <input type="text" inputmode="numeric" id="venta-manual-precio" placeholder="Precio $" oninput="formatearMonto(this)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+        <input type="text" inputmode="numeric" id="venta-manual-precio" placeholder="Precio $" oninput="formatearMonto(this,event)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
         <button onclick="agregarVentaManual()" style="background:var(--amarillo); color:#1a1a1a; border:none; font-weight:700; padding:8px 14px; border-radius:5px;">Agregar</button>
       </div>
     </div>
@@ -1106,7 +1106,7 @@
     <div style="background:var(--asfalto); border:1px solid var(--metal-claro); border-radius:8px; padding:12px; margin:10px 0;">
       <div style="display:flex; gap:8px;">
         <input type="text" id="gasto-descripcion" placeholder="Descripción del gasto" style="flex:2; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
-        <input type="number" id="gasto-monto" placeholder="Monto $" min="0" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
+        <input type="text" inputmode="decimal" id="gasto-monto" placeholder="Monto $" oninput="formatearMonto(this,event)" style="flex:1; background:var(--metal); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px;">
         <button onclick="agregarGasto()" style="background:var(--rojo-sinstock); color:#fff; border:none; font-weight:700; padding:8px 14px; border-radius:5px;">Agregar</button>
       </div>
     </div>
@@ -2624,7 +2624,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
 
     const desc = document.getElementById("manual-descripcion").value.trim();
     const cant = Math.max(1, parseInt(document.getElementById("manual-cantidad").value) || 1);
-    const precio = parseFloat(document.getElementById("manual-precio").value);
+    const precio = numAR(document.getElementById("manual-precio").value);
 
     if (!desc) {
       alert("Escribí una descripción para el ítem.");
@@ -2703,9 +2703,9 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
   async function editarPrecioPresupuesto(id) {
     const item = PRESUPUESTO.find(i => i.id === id);
     if (!item) return;
-    const respuesta = await pedirNumero("Nuevo precio unitario para \"" + item.descripcion + "\":", item.precioUnitario.toFixed(2));
+    const respuesta = await pedirNumero("Nuevo precio unitario para \"" + item.descripcion + "\":", fmtAR(item.precioUnitario), true);
     if (respuesta === null) return;
-    const nuevoPrecio = parseFloat(respuesta);
+    const nuevoPrecio = numAR(respuesta);
     if (isNaN(nuevoPrecio) || nuevoPrecio < 0) {
       alert("Precio inválido.");
       return;
@@ -3458,7 +3458,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
   function pedirFormaPago(cantidad, precioUnitarioSugerido) {
     _cantidadFormaPagoActual = cantidad;
     document.getElementById("cantidad-forma-pago").textContent = "Cantidad: " + cantidad;
-    document.getElementById("precio-unitario-forma-pago").value = precioUnitarioSugerido.toFixed(2);
+    document.getElementById("precio-unitario-forma-pago").value = fmtAR(precioUnitarioSugerido);
     document.getElementById("pago-split-efectivo").value = "";
     document.getElementById("pago-split-transferencia").value = "";
     document.getElementById("pago-split-tarjeta").value = "";
@@ -3468,22 +3468,22 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     return new Promise(resolve => { _resolverFormaPagoPendiente = resolve; });
   }
   function actualizarTotalDesdePrecio() {
-    const precio = parseFloat(document.getElementById("precio-unitario-forma-pago").value) || 0;
+    const precio = leerMonto("precio-unitario-forma-pago");
     _totalFormaPagoActual = precio * _cantidadFormaPagoActual;
     const fmtTotal = _totalFormaPagoActual.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2});
     document.getElementById("total-forma-pago").textContent = "Total a cobrar: $" + fmtTotal;
     actualizarRestoFormaPago();
   }
   function llenarFormaPago(metodo) {
-    document.getElementById("pago-split-efectivo").value = metodo === "efectivo" ? _totalFormaPagoActual.toFixed(2) : "0";
-    document.getElementById("pago-split-transferencia").value = metodo === "transferencia" ? _totalFormaPagoActual.toFixed(2) : "0";
-    document.getElementById("pago-split-tarjeta").value = metodo === "tarjeta" ? _totalFormaPagoActual.toFixed(2) : "0";
+    document.getElementById("pago-split-efectivo").value = metodo === "efectivo" ? fmtAR(_totalFormaPagoActual) : "0";
+    document.getElementById("pago-split-transferencia").value = metodo === "transferencia" ? fmtAR(_totalFormaPagoActual) : "0";
+    document.getElementById("pago-split-tarjeta").value = metodo === "tarjeta" ? fmtAR(_totalFormaPagoActual) : "0";
     actualizarRestoFormaPago();
   }
   function actualizarRestoFormaPago() {
-    const e = parseFloat(document.getElementById("pago-split-efectivo").value) || 0;
-    const t = parseFloat(document.getElementById("pago-split-transferencia").value) || 0;
-    const c = parseFloat(document.getElementById("pago-split-tarjeta").value) || 0;
+    const e = leerMonto("pago-split-efectivo");
+    const t = leerMonto("pago-split-transferencia");
+    const c = leerMonto("pago-split-tarjeta");
     const resto = _totalFormaPagoActual - (e + t + c);
     const el = document.getElementById("resto-forma-pago");
     if (Math.abs(resto) < 0.5) {
@@ -3498,15 +3498,15 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     }
   }
   function confirmarFormaPagoSplit() {
-    const e = parseFloat(document.getElementById("pago-split-efectivo").value) || 0;
-    const t = parseFloat(document.getElementById("pago-split-transferencia").value) || 0;
-    const c = parseFloat(document.getElementById("pago-split-tarjeta").value) || 0;
+    const e = leerMonto("pago-split-efectivo");
+    const t = leerMonto("pago-split-transferencia");
+    const c = leerMonto("pago-split-tarjeta");
     const resto = _totalFormaPagoActual - (e + t + c);
     if (Math.abs(resto) >= 0.5) {
       alert("Los montos cargados no coinciden con el total de la venta ($" + _totalFormaPagoActual.toFixed(2) + "). Revisá antes de confirmar.");
       return;
     }
-    const precioUnitario = parseFloat(document.getElementById("precio-unitario-forma-pago").value) || 0;
+    const precioUnitario = leerMonto("precio-unitario-forma-pago");
     resolverFormaPago({ pagos: { efectivo: e, transferencia: t, tarjeta: c }, precioUnitario: precioUnitario });
   }
   function resolverFormaPago(valor) {
@@ -3533,9 +3533,12 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
   // Pide un número (cantidad o precio) con teclado numérico, en vez del
   // prompt() nativo del navegador que abre el teclado completo de letras.
   let _resolverPromptNumericoPendiente = null;
-  function pedirNumero(mensaje, valorInicial) {
+  function pedirNumero(mensaje, valorInicial, dinero) {
     document.getElementById("texto-prompt-numerico").textContent = mensaje;
     const input = document.getElementById("input-prompt-numerico");
+    input.type = dinero ? "text" : "number";
+    input.setAttribute("inputmode", dinero ? "decimal" : "numeric");
+    input.oninput = dinero ? (ev => formatearMonto(input, ev)) : null;
     input.value = valorInicial !== undefined ? valorInicial : "";
     document.getElementById("fondo-prompt-numerico").style.display = "block";
     document.getElementById("modal-prompt-numerico").style.display = "block";
@@ -3600,7 +3603,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
       fecha: fecha,
       ventas: JSON.parse(JSON.stringify(VENTAS_DIA)),
       gastos: JSON.parse(JSON.stringify(GASTOS_DIA)),
-      caja_inicial: parseFloat((document.getElementById("caja-inicial") || {}).value) || 0,
+      caja_inicial: leerMonto("caja-inicial"),
       updated_at: new Date().toISOString()
     };
     // Se guardan de a uno, en orden, para que nunca se pise una versión nueva con una vieja
@@ -3639,7 +3642,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     } catch (e) {
       estadoPlanillaComercio("⚠️ No se pudo leer la planilla: " + ((e && e.message) || e) + ". ¿Corriste el SQL del comercio?", false);
     }
-    const c = document.getElementById("caja-inicial"); if (c) c.value = caja;
+    const c = document.getElementById("caja-inicial"); if (c) c.value = fmtAR(caja);
     renderPlanilla();
   }
   async function cambiarFechaPlanilla(fecha) {
@@ -3666,15 +3669,14 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     localStorage.setItem("planillaFechaDia", new Date().toDateString());
     localStorage.setItem("planillaVentasDia", JSON.stringify(VENTAS_DIA));
     localStorage.setItem("planillaGastosDia", JSON.stringify(GASTOS_DIA));
-    const cajaInicial = document.getElementById("caja-inicial") ? document.getElementById("caja-inicial").value : "0";
-    localStorage.setItem("planillaCajaInicial", cajaInicial);
+    localStorage.setItem("planillaCajaInicial", String(leerMonto("caja-inicial")));
   }
 
   function cargarCajaInicialGuardada() {
     if (esComercio) return;
     const guardado = localStorage.getItem("planillaCajaInicial");
     if (guardado !== null) {
-      document.getElementById("caja-inicial").value = guardado;
+      document.getElementById("caja-inicial").value = fmtAR(numAR(guardado) || 0);
     }
   }
 
@@ -4021,13 +4023,44 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
   }
 
   // Le pone puntos de miles mientras escribís en un campo de monto (ej: 50000 -> 50.000)
-  function formatearMonto(input) {
-    const soloNumeros = input.value.replace(/\D/g, "");
-    input.value = soloNumeros ? parseInt(soloNumeros, 10).toLocaleString("es-AR") : "";
+  // Montos con puntos de miles y coma decimal (10.000,50) mientras se escribe.
+  // La coma es el decimal (máx. 2). Si alguien teclea un punto, se toma como coma;
+  // y si así quedaran 3 decimales (ej. "10.000"), se entiende que era un separador de miles.
+  function fmtAR(n) {
+    n = Number(n) || 0;
+    const partes = n.toFixed(2).split(".");
+    const ent = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    const dec = partes[1].replace(/0+$/, "");
+    return dec ? ent + "," + dec : ent;
+  }
+  function numAR(txt) {
+    const n = parseFloat(String(txt == null ? "" : txt).replace(/\./g, "").replace(",", "."));
+    return isNaN(n) ? NaN : n;
+  }
+  function formatearMonto(input, ev) {
+    let v = input.value;
+    let pos = input.selectionStart == null ? v.length : input.selectionStart;
+    if (ev && ev.data === "." && pos > 0 && v.charAt(pos - 1) === ".") v = v.slice(0, pos - 1) + "," + v.slice(pos);
+    let antes = v.slice(0, pos).replace(/[^\d,]/g, "").length;
+    const limpio = v.replace(/[^\d,]/g, "");
+    const ci = limpio.indexOf(",");
+    let ent = ci < 0 ? limpio : limpio.slice(0, ci);
+    let dec = ci < 0 ? null : limpio.slice(ci + 1).replace(/,/g, "");
+    if (dec !== null && dec.length > 2) { ent += dec; dec = null; antes -= 0; }
+    const sinCeros = ent.replace(/^0+(?=\d)/, "");
+    antes -= (ent.length - sinCeros.length);
+    ent = sinCeros;
+    if (ent === "" && dec !== null) { ent = "0"; antes += 1; }
+    const salida = ent.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (dec !== null ? "," + dec : "");
+    input.value = salida;
+    let cuenta = 0, i = 0;
+    while (i < salida.length && cuenta < antes) { if (/[\d,]/.test(salida.charAt(i))) cuenta++; i++; }
+    try { input.setSelectionRange(i, i); } catch (e) {}
   }
   function valorSinPuntos(input) {
-    return parseFloat(input.value.replace(/\D/g, "")) || NaN;
+    return numAR(input.value);
   }
+  function leerMonto(id) { return numAR((document.getElementById(id) || {}).value) || 0; }
 
   async function agregarVentaManual() {
     const desc = document.getElementById("venta-manual-descripcion").value.trim();
@@ -4061,7 +4094,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
 
   function agregarGasto() {
     const desc = document.getElementById("gasto-descripcion").value.trim();
-    const monto = parseFloat(document.getElementById("gasto-monto").value);
+    const monto = numAR(document.getElementById("gasto-monto").value);
 
     if (!desc) { alert("Escribí una descripción para el gasto."); return; }
     if (isNaN(monto) || monto < 0) { alert("Ingresá un monto válido."); return; }
@@ -4150,7 +4183,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
       return;
     }
 
-    const cajaInicial = parseFloat(document.getElementById("caja-inicial").value) || 0;
+    const cajaInicial = leerMonto("caja-inicial");
     const efectivo = parseFloat(document.getElementById("pago-efectivo").value) || 0;
     const transferencia = parseFloat(document.getElementById("pago-transferencia").value) || 0;
     const tarjeta = parseFloat(document.getElementById("pago-tarjeta").value) || 0;
