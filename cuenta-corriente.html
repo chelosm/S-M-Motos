@@ -734,7 +734,7 @@ sb.auth.onAuthStateChange((evento)=>{
 async function haySesion(){
   try{
     const {data} = await sb.auth.getSession();
-    return !!(data && data.session);
+    return !!(data && data.session && data.session.user && data.session.user.email === ADMIN_EMAIL);
   }catch(e){ return false; }
 }
 

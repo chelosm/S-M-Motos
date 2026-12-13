@@ -696,6 +696,47 @@
     50% { transform: scale(1.06); }
   }
   #btn-tienda svg { width: 22px; height: 22px; }
+
+  /* ===== Clientes de la web: ingreso, registro y panel del administrador ===== */
+  #btn-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--amarillo) !important; }
+  #btn-panel-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--verde-stock) !important; display:none; }
+  #badge-pend { background:var(--naranja); color:#1a1a1a; border-radius:20px; padding:1px 7px; font-size:0.72rem; font-weight:800; margin-left:4px; }
+  #fondo-clientes, #fondo-panelcli { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:6500; }
+  #fondo-clientes.abierto, #fondo-panelcli.abierto { display:block; }
+  #modal-clientes, #panel-clientes-web { display:none; position:fixed; top:0; left:50%; transform:translateX(-50%); width:min(100%,460px); max-height:100vh; overflow-y:auto; background:var(--asfalto); z-index:6600; padding:18px 14px 28px; border-bottom:3px solid var(--amarillo); border-radius:0 0 14px 14px; }
+  #modal-clientes.abierto, #panel-clientes-web.abierto { display:block; }
+  .cl-x { position:absolute; top:8px; right:12px; background:none; border:none; color:var(--texto-tenue); font-size:1.5rem; cursor:pointer; }
+  .cl-titulo { font-size:1.25rem; font-weight:800; text-align:center; margin:6px 28px 4px; }
+  .cl-sub { font-size:0.88rem; color:var(--texto-tenue); text-align:center; margin:0 10px 12px; }
+  .cl-tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .cl-tabs div { flex:1; text-align:center; padding:10px 4px; border-radius:8px; font-weight:700; font-size:0.9rem; background:var(--asfalto); color:var(--texto-tenue); border:1px solid var(--metal-claro); cursor:pointer; }
+  .cl-tabs div.on { background:var(--amarillo-chillon); color:#1a1a1a; border-color:var(--amarillo-chillon); }
+  .cl-caja { background:var(--metal); border:1px solid var(--metal-claro); border-radius:12px; padding:14px; }
+  .cl-caja label { display:block; font-size:0.8rem; color:var(--texto-tenue); margin:10px 0 4px; }
+  .cl-caja input, #pc-buscar { width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:#fff; border-radius:8px; padding:12px; font-size:16px; }
+  .cl-ayuda { font-size:0.74rem; color:var(--texto-tenue); margin-top:4px; }
+  .cl-btn { display:block; width:100%; text-align:center; background:var(--amarillo-chillon); color:#1a1a1a; font-weight:800; border:none; border-radius:9px; padding:13px; margin-top:16px; font-size:1rem; cursor:pointer; }
+  .cl-btn:disabled { opacity:0.6; cursor:default; }
+  .cl-mini { font-size:0.78rem; color:var(--texto-tenue); text-align:center; margin-top:12px; }
+  .cl-mini a { color:var(--amarillo); }
+  #cl-msg { font-size:0.88rem; text-align:center; margin-top:12px; min-height:1.2em; }
+  #cl-msg.err { color:var(--rojo-sinstock); } #cl-msg.ok { color:var(--verde-stock); }
+  #cl-ok { background:#17301f; border:1px solid var(--verde-stock); border-radius:12px; padding:16px; text-align:center; }
+  #cl-ok h3 { color:var(--verde-stock); margin:6px 0; }
+  #cl-ok p { font-size:0.9rem; color:#d8f5e2; }
+  .pc-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .pc-top b { font-size:1.1rem; }
+  .pc-top button { background:none; border:none; color:var(--texto-tenue); font-size:1.5rem; cursor:pointer; }
+  .pc-cont { display:flex; gap:8px; margin-bottom:10px; }
+  .pc-cont div { flex:1; background:var(--metal); border:1px solid var(--metal-claro); border-radius:10px; padding:8px 4px; text-align:center; }
+  .pc-cont strong { display:block; font-size:1.35rem; } .pc-cont small { font-size:0.68rem; color:var(--texto-tenue); }
+  .pc-card { background:var(--metal); border:1px solid var(--metal-claro); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .pc-card h4 { font-size:1rem; margin-bottom:2px; word-break:break-word; }
+  .pc-card .d { font-size:0.82rem; color:var(--texto-tenue); word-break:break-word; }
+  .pc-fila { display:flex; gap:8px; margin-top:10px; }
+  .pc-fila button, .pc-fila a { flex:1; text-align:center; padding:11px 4px; border-radius:8px; font-weight:800; font-size:0.92rem; border:none; cursor:pointer; text-decoration:none; }
+  .pc-ap { background:var(--verde-stock); color:#0a0a0a; } .pc-bl { background:#4a2a2a; color:var(--rojo-sinstock); border:1px solid var(--rojo-sinstock) !important; } .pc-wa { background:#1f3b2c; color:#7ee0a3; border:1px solid #2f6b4a !important; }
+  .pc-nuevo { display:inline-block; background:var(--naranja); color:#1a1a1a; font-size:0.65rem; font-weight:800; padding:2px 7px; border-radius:20px; margin-left:6px; vertical-align:middle; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -703,6 +744,70 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
+<!-- ===== Ingreso / registro de clientes ===== -->
+<div id="fondo-clientes" onclick="cerrarModalClientes()"></div>
+<div id="modal-clientes" role="dialog" aria-label="Ingreso de clientes">
+  <button class="cl-x" onclick="cerrarModalClientes()" aria-label="Cerrar">✕</button>
+  <div class="cl-titulo" id="cl-titulo">Catálogo mayorista</div>
+  <p class="cl-sub" id="cl-sub">Entrá con tu DNI o CUIT y tu contraseña para ver precios.</p>
+  <div class="cl-tabs" id="cl-tabs">
+    <div id="cl-tab-ingresar" onclick="cambiarTabClientes('ingresar')">Ingresar</div>
+    <div id="cl-tab-registro" onclick="cambiarTabClientes('registro')">Registrarme</div>
+  </div>
+  <div class="cl-caja" id="cl-form-ingresar">
+    <label for="cl-dni">DNI o CUIT (solo números)</label>
+    <input type="text" id="cl-dni" inputmode="numeric" autocomplete="username" maxlength="13" onkeydown="if(event.key==='Enter')clientesIngresar()">
+    <label for="cl-pass">Contraseña</label>
+    <input type="password" id="cl-pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')clientesIngresar()">
+    <button class="cl-btn" id="cl-btn-ingresar" onclick="clientesIngresar()">Ingresar</button>
+    <div class="cl-mini">¿Olvidaste tu contraseña? <a href="https://wa.me/5492235923638?text=Hola%2C%20olvid%C3%A9%20mi%20contrase%C3%B1a%20del%20cat%C3%A1logo%20mayorista" target="_blank" rel="noopener">Escribinos por WhatsApp</a></div>
+  </div>
+  <div class="cl-caja" id="cl-form-registro" style="display:none;">
+    <label for="cl-r-dni">DNI o CUIT (solo números)</label>
+    <input type="text" id="cl-r-dni" inputmode="numeric" autocomplete="off" maxlength="13">
+    <label for="cl-r-nombre">Nombre y apellido, o nombre del negocio</label>
+    <input type="text" id="cl-r-nombre" autocomplete="name" maxlength="80">
+    <label for="cl-r-tel">Teléfono / WhatsApp</label>
+    <input type="tel" id="cl-r-tel" inputmode="tel" autocomplete="tel" maxlength="20">
+    <div class="cl-ayuda">Con código de área, sin 0 ni 15. Ej: 223 555 1234</div>
+    <label for="cl-r-dir">Dirección</label>
+    <input type="text" id="cl-r-dir" autocomplete="street-address" maxlength="100">
+    <label for="cl-r-loc">Localidad</label>
+    <input type="text" id="cl-r-loc" autocomplete="address-level2" maxlength="60">
+    <div id="cl-r-claves">
+      <label for="cl-r-pass1">Elegí una contraseña</label>
+      <input type="password" id="cl-r-pass1" autocomplete="new-password">
+      <div class="cl-ayuda">Mínimo 8 caracteres. Anotala: es solo tuya.</div>
+      <label for="cl-r-pass2">Repetí la contraseña</label>
+      <input type="password" id="cl-r-pass2" autocomplete="new-password">
+    </div>
+    <button class="cl-btn" id="cl-btn-registro" onclick="clientesRegistrar()">Solicitar acceso</button>
+  </div>
+  <div id="cl-ok" style="display:none;">
+    <div style="font-size:2.2rem;">✅</div>
+    <h3>¡Solicitud enviada!</h3>
+    <p>Cuando S-M Motos apruebe tu solicitud vas a poder entrar con tu <b>DNI o CUIT</b> y tu <b>contraseña</b>.<br><br>Si tardamos, escribinos por WhatsApp.</p>
+    <button class="cl-btn" onclick="cerrarModalClientes()">Entendido</button>
+  </div>
+  <div id="cl-msg"></div>
+</div>
+
+<!-- ===== Panel del administrador: clientes de la web ===== -->
+<div id="fondo-panelcli" onclick="cerrarPanelClientes()"></div>
+<div id="panel-clientes-web" role="dialog" aria-label="Clientes de la web">
+  <div class="pc-top"><b>👥 Clientes de la web</b><button onclick="cerrarPanelClientes()" aria-label="Cerrar">✕</button></div>
+  <div class="pc-cont" id="pc-cont"></div>
+  <div class="cl-tabs" id="pc-tabs">
+    <div data-t="pendiente" onclick="tabPanelClientes('pendiente')">Pendientes</div>
+    <div data-t="aprobado" onclick="tabPanelClientes('aprobado')">Aprobados</div>
+    <div data-t="bloqueado" onclick="tabPanelClientes('bloqueado')">Bloqueados</div>
+  </div>
+  <input type="text" id="pc-buscar" placeholder="Buscar por nombre, DNI o localidad" oninput="renderPanelClientes()" style="margin-bottom:10px;">
+  <div id="pc-lista"></div>
+  <button class="cl-btn" style="background:#242836; color:#fff; border:1.5px solid var(--amarillo);" onclick="exportarClientesExcel()">📥 Bajar la lista en Excel</button>
+</div>
+
+
 
 <header>
   <!-- Silueta de moto dibujada en SVG, decorativa, de fondo -->
@@ -734,6 +839,8 @@
   <div id="login-box">
     <input type="password" id="password" placeholder="Contraseña">
     <button onclick="iniciarSesion()" id="btn-ingresar">Ingresar</button>
+    <button onclick="abrirModalClientes('ingresar')" id="btn-clientes">👤 Ingreso clientes</button>
+    <button onclick="abrirPanelClientes()" id="btn-panel-clientes">👥 Clientes web<span id="badge-pend"></span></button>
     <button onclick="cerrarSesion()" id="btn-salir" style="display:none; background:var(--metal-claro); color:var(--texto);">Salir</button>
     <span id="estado-login">Sin sesión — precios ocultos</span>
 
@@ -1137,10 +1244,13 @@
   let logueado = false;
   let esAdmin = false;
   let esComercio = false;   // sesión del comercio minorista (stock y planilla propios)
+  let esCliente = false;    // cliente de la web aprobado (ingresó con su DNI/CUIT)
+  let datosCliente = null;
   const EMAIL_COMERCIO = "comercio@smmotos.com"; // usuario de la sesión del comercio (se crea en Supabase)
   let CAMPO_STOCK = "stock"; // "stock" (admin) o "stock_comercio" (sesión comercio)
   let HAY_COMERCIO = true;   // pasa a false si todavía no se corrió el SQL del comercio
   const puedeStock = () => (esAdmin || esComercio);
+  const sesionStockOk = (ses) => !!(ses && ses.session && ses.session.user && [ADMIN_EMAIL, EMAIL_COMERCIO].includes(ses.session.user.email));
   const tablaStock = () => (CAMPO_STOCK === "stock_comercio" ? "ProductoComercio" : "Producto");
   let HAY_STOCK = true; // pasa a false si todavía no existe la columna "stock" en Supabase
   const PASSWORD_MAYORISTA = "smmotos1234";
@@ -1544,6 +1654,284 @@
   window.addEventListener("load", ajustarBotonesFlotantes);
   ajustarBotonesFlotantes();
 
+  /* ============================================
+     CLIENTES DE LA WEB
+     Ingreso con DNI/CUIT + contraseña propia. Cada solicitud queda
+     "pendiente" hasta que el administrador la aprueba (o la bloquea).
+     ============================================ */
+  const DOMINIO_CLIENTES = "@clientes.smmotos.com";
+  const WA_NEGOCIO = "5492235923638";
+  let CLIENTES_WEB = [], tabPanelCli = "pendiente", modoCompletar = false;
+  const escCli = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const soloNum = t => String(t || "").replace(/\D/g, "");
+  const emailCliente = dni => soloNum(dni) + DOMINIO_CLIENTES;
+  const normCli = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const dniOk = d => d.length >= 7 && d.length <= 11;
+
+  function msgCli(texto, tipo) {
+    const el = document.getElementById("cl-msg");
+    el.textContent = texto || "";
+    el.className = tipo || "";
+  }
+  function abrirModalClientes(tab) {
+    modoCompletar = false;
+    document.getElementById("fondo-clientes").classList.add("abierto");
+    document.getElementById("modal-clientes").classList.add("abierto");
+    cambiarTabClientes(tab || "ingresar");
+  }
+  function cerrarModalClientes() {
+    document.getElementById("fondo-clientes").classList.remove("abierto");
+    document.getElementById("modal-clientes").classList.remove("abierto");
+    ["cl-pass", "cl-r-pass1", "cl-r-pass2"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+  }
+  function cambiarTabClientes(t) {
+    modoCompletar = false;
+    document.getElementById("cl-tab-ingresar").classList.toggle("on", t === "ingresar");
+    document.getElementById("cl-tab-registro").classList.toggle("on", t === "registro");
+    document.getElementById("cl-tabs").style.display = "";
+    document.getElementById("cl-form-ingresar").style.display = t === "ingresar" ? "" : "none";
+    document.getElementById("cl-form-registro").style.display = t === "registro" ? "" : "none";
+    document.getElementById("cl-ok").style.display = "none";
+    document.getElementById("cl-r-claves").style.display = "";
+    document.getElementById("cl-r-dni").readOnly = false;
+    document.getElementById("cl-btn-registro").textContent = "Solicitar acceso";
+    document.getElementById("cl-titulo").textContent = t === "registro" ? "Pedí tu acceso" : "Catálogo mayorista";
+    document.getElementById("cl-sub").textContent = t === "registro"
+      ? "Completá tus datos. S-M Motos revisa la solicitud y te habilita."
+      : "Entrá con tu DNI o CUIT y tu contraseña para ver precios.";
+    msgCli("");
+  }
+
+  // Después de iniciar sesión: ¿el cliente está aprobado?
+  async function aplicarSesionCliente() {
+    const { data, error } = await db.from("ClienteWeb").select("*").maybeSingle();
+    if (error) return { estado: "error", error };
+    if (!data) return { estado: "sinfila" };
+    if (data.estado === "aprobado") {
+      esCliente = true; datosCliente = data; logueado = true;
+      try { localStorage.setItem("sesionSMMotos", "true"); } catch (e) {}
+      db.rpc("registrar_acceso").then(() => {}, () => {});   // anota el último ingreso
+      return { estado: "aprobado", data };
+    }
+    // pendiente o bloqueado: no se deja la sesión abierta
+    await db.auth.signOut();
+    if (data.estado === "bloqueado") { try { localStorage.removeItem("sesionSMMotos"); } catch (e) {} }
+    return { estado: data.estado, data };
+  }
+
+  async function clientesIngresar() {
+    const dni = soloNum(document.getElementById("cl-dni").value);
+    const pass = document.getElementById("cl-pass").value;
+    if (!dniOk(dni)) { msgCli("Escribí tu DNI o CUIT, solo números.", "err"); return; }
+    if (!pass) { msgCli("Escribí tu contraseña.", "err"); return; }
+    const btn = document.getElementById("cl-btn-ingresar");
+    btn.disabled = true; msgCli("Verificando...", "");
+    try {
+      const r = await db.auth.signInWithPassword({ email: emailCliente(dni), password: pass });
+      if (r.error) { msgCli("DNI/CUIT o contraseña incorrectos. Si todavía no te registraste, tocá «Registrarme».", "err"); return; }
+      const rc = await aplicarSesionCliente();
+      if (rc.estado === "aprobado") {
+        cerrarModalClientes();
+        actualizarUI();
+        try { renderTabla(); } catch (e) {}
+        avisoGrande("✅ Bienvenido" + (rc.data.nombre ? ", " + rc.data.nombre : ""), true);
+      } else if (rc.estado === "pendiente") {
+        msgCli("Tu solicitud todavía está en revisión. Cuando la aprobemos vas a poder entrar.", "err");
+      } else if (rc.estado === "bloqueado") {
+        msgCli("Tu acceso está bloqueado. Escribinos por WhatsApp.", "err");
+      } else if (rc.estado === "sinfila") {
+        // se creó el usuario pero quedó sin guardar sus datos: los completa ahora
+        cambiarTabClientes("registro");
+        modoCompletar = true;
+        document.getElementById("cl-r-dni").value = dni;
+        document.getElementById("cl-r-dni").readOnly = true;
+        document.getElementById("cl-r-claves").style.display = "none";
+        document.getElementById("cl-tabs").style.display = "none";
+        document.getElementById("cl-btn-registro").textContent = "Enviar mis datos";
+        document.getElementById("cl-titulo").textContent = "Completá tus datos";
+        msgCli("Tu registro quedó incompleto. Completá tus datos y enviá.", "");
+      } else {
+        msgCli("No se pudo verificar tu acceso. Probá de nuevo en un momento.", "err");
+        try { await db.auth.signOut(); } catch (e) {}
+      }
+    } catch (e) {
+      msgCli("No se pudo conectar. Revisá tu internet y probá de nuevo.", "err");
+    } finally { btn.disabled = false; }
+  }
+
+  async function clientesRegistrar() {
+    const dni = soloNum(document.getElementById("cl-r-dni").value);
+    const nombre = document.getElementById("cl-r-nombre").value.trim();
+    const telefono = soloNum(document.getElementById("cl-r-tel").value);
+    const direccion = document.getElementById("cl-r-dir").value.trim();
+    const localidad = document.getElementById("cl-r-loc").value.trim();
+    const p1 = document.getElementById("cl-r-pass1").value;
+    const p2 = document.getElementById("cl-r-pass2").value;
+    if (!dniOk(dni)) { msgCli("Escribí tu DNI o CUIT, solo números.", "err"); return; }
+    if (nombre.length < 3) { msgCli("Escribí tu nombre o el de tu negocio.", "err"); return; }
+    if (telefono.length < 8) { msgCli("Escribí tu teléfono con código de área.", "err"); return; }
+    if (direccion.length < 3) { msgCli("Escribí tu dirección.", "err"); return; }
+    if (localidad.length < 2) { msgCli("Escribí tu localidad.", "err"); return; }
+    if (!modoCompletar) {
+      if (p1.length < 8) { msgCli("La contraseña tiene que tener al menos 8 caracteres.", "err"); return; }
+      if (p1 !== p2) { msgCli("Las dos contraseñas no coinciden.", "err"); return; }
+    }
+    const btn = document.getElementById("cl-btn-registro");
+    btn.disabled = true; msgCli("Enviando...", "");
+    try {
+      let uid;
+      if (modoCompletar) {
+        const { data: ses } = await db.auth.getSession();
+        uid = ses && ses.session && ses.session.user && ses.session.user.id;
+        if (!uid) { msgCli("Tu sesión venció. Tocá «Ingresar» y volvé a probar.", "err"); return; }
+      } else {
+        const r = await db.auth.signUp({ email: emailCliente(dni), password: p1 });
+        if (r.error) {
+          msgCli(/already|registered|exists/i.test(r.error.message || "")
+            ? "Ese DNI/CUIT ya tiene usuario. Tocá «Ingresar». Si olvidaste la contraseña, escribinos por WhatsApp."
+            : "No se pudo registrar: " + r.error.message, "err");
+          return;
+        }
+        if (!r.data || !r.data.session) {
+          msgCli("No se pudo completar el registro. Si ya te registraste antes, tocá «Ingresar»; si no, escribinos por WhatsApp.", "err");
+          return;
+        }
+        uid = r.data.user.id;
+      }
+      const ins = await db.from("ClienteWeb").insert({ user_id: uid, dni, nombre, telefono, direccion, localidad });
+      if (ins.error) {
+        msgCli(ins.error.code === "23505" ? "Ese DNI/CUIT ya fue registrado. Tocá «Ingresar»." : "No se pudo guardar tu solicitud: " + ins.error.message, "err");
+        return;
+      }
+      await db.auth.signOut();
+      document.getElementById("cl-form-registro").style.display = "none";
+      document.getElementById("cl-tabs").style.display = "none";
+      document.getElementById("cl-ok").style.display = "";
+      document.getElementById("cl-titulo").textContent = "¡Gracias!";
+      document.getElementById("cl-sub").textContent = "";
+      msgCli("");
+    } catch (e) {
+      msgCli("No se pudo conectar. Revisá tu internet y probá de nuevo.", "err");
+    } finally { btn.disabled = false; }
+  }
+
+  /* ---------- Panel del administrador ---------- */
+  function haceCli(iso) {
+    if (!iso) return "nunca";
+    const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return "recién";
+    if (m < 60) return "hace " + m + " min";
+    const h = Math.floor(m / 60);
+    if (h < 24) return "hace " + h + " h";
+    const d = Math.floor(h / 24);
+    if (d < 30) return "hace " + d + (d === 1 ? " día" : " días");
+    const mo = Math.floor(d / 30);
+    return "hace " + mo + (mo === 1 ? " mes" : " meses");
+  }
+  function fmtDniCli(d) {
+    d = soloNum(d);
+    if (d.length === 11) return "CUIT " + d.slice(0, 2) + "-" + d.slice(2, 10) + "-" + d.slice(10);
+    return "DNI " + d.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+  function waLinkCli(tel, texto) {
+    let n = soloNum(tel).replace(/^0+/, "");
+    if (!n) return "";
+    if (!n.startsWith("54")) n = "549" + n;
+    return "https://wa.me/" + n + (texto ? "?text=" + encodeURIComponent(texto) : "");
+  }
+  function iconoActividad(c) {
+    if (c.estado !== "aprobado") return "";
+    if (!c.ultimo_acceso) return "⚪";
+    const dias = (Date.now() - new Date(c.ultimo_acceso).getTime()) / 86400000;
+    return dias <= 30 ? "🟢" : (dias <= 90 ? "🟡" : "⚪");
+  }
+
+  async function abrirPanelClientes() {
+    if (!esAdmin) return;
+    document.getElementById("fondo-panelcli").classList.add("abierto");
+    document.getElementById("panel-clientes-web").classList.add("abierto");
+    document.getElementById("pc-lista").textContent = "Cargando...";
+    await cargarPanelClientes();
+  }
+  function cerrarPanelClientes() {
+    document.getElementById("fondo-panelcli").classList.remove("abierto");
+    document.getElementById("panel-clientes-web").classList.remove("abierto");
+  }
+  async function cargarPanelClientes() {
+    const { data, error } = await db.from("ClienteWeb").select("*").order("created_at", { ascending: false });
+    if (error) {
+      document.getElementById("pc-lista").textContent = "No se pudo leer la lista: " + error.message + " ¿Corriste el SQL de clientes?";
+      return;
+    }
+    CLIENTES_WEB = data || [];
+    renderPanelClientes();
+  }
+  function tabPanelClientes(t) { tabPanelCli = t; renderPanelClientes(); }
+  async function actualizarBadgePendientes() {
+    try {
+      const r = await db.from("ClienteWeb").select("user_id", { count: "exact", head: true }).eq("estado", "pendiente");
+      const b = document.getElementById("badge-pend");
+      if (b) b.textContent = (!r.error && r.count > 0) ? " " + r.count : "";
+    } catch (e) {}
+  }
+  function renderPanelClientes() {
+    const n = e => CLIENTES_WEB.filter(c => c.estado === e).length;
+    const activos = CLIENTES_WEB.filter(c => c.estado === "aprobado" && c.ultimo_acceso && (Date.now() - new Date(c.ultimo_acceso).getTime()) <= 30 * 86400000).length;
+    document.getElementById("pc-cont").innerHTML =
+      '<div style="border-color:var(--amarillo);"><strong style="color:var(--amarillo-chillon);">' + n("pendiente") + '</strong><small>Pendientes</small></div>' +
+      '<div><strong>' + n("aprobado") + '</strong><small>Aprobados (' + activos + ' activos)</small></div>' +
+      '<div><strong>' + n("bloqueado") + '</strong><small>Bloqueados</small></div>';
+    document.querySelectorAll("#pc-tabs div").forEach(d => d.classList.toggle("on", d.dataset.t === tabPanelCli));
+    const q = normCli(document.getElementById("pc-buscar").value);
+    const lista = CLIENTES_WEB.filter(c => c.estado === tabPanelCli && (!q || normCli([c.nombre, c.dni, c.localidad, c.telefono].join(" ")).includes(q)));
+    if (tabPanelCli === "aprobado") lista.sort((a, b) => String(b.ultimo_acceso || "").localeCompare(String(a.ultimo_acceso || "")));
+    const caja = document.getElementById("pc-lista");
+    if (!lista.length) { caja.innerHTML = '<div class="cl-mini">No hay clientes en esta lista.</div>'; return; }
+    caja.innerHTML = lista.map(c => {
+      const nuevo = c.estado === "pendiente" && (Date.now() - new Date(c.created_at).getTime()) < 86400000 ? '<span class="pc-nuevo">NUEVO</span>' : "";
+      const wa = waLinkCli(c.telefono, c.estado === "aprobado"
+        ? "Hola " + c.nombre + ", ya aprobamos tu acceso al catálogo mayorista de S-M Motos. Ya podés entrar con tu DNI y tu contraseña."
+        : "Hola " + c.nombre + ", te escribimos de S-M Motos por tu solicitud de acceso al catálogo mayorista.");
+      const id = escCli(c.user_id);
+      const botones =
+        (c.estado !== "aprobado" ? '<button class="pc-ap" onclick="cambiarEstadoCliente(\'' + id + '\',\'aprobado\')">' + (c.estado === "bloqueado" ? "↩ Desbloquear" : "✔ Aprobar") + '</button>' : "") +
+        (c.estado !== "bloqueado" ? '<button class="pc-bl" onclick="cambiarEstadoCliente(\'' + id + '\',\'bloqueado\')">✖ Bloquear</button>' : "") +
+        (wa ? '<a class="pc-wa" href="' + escCli(wa) + '" target="_blank" rel="noopener">💬</a>' : "");
+      return '<div class="pc-card"><h4>' + iconoActividad(c) + ' ' + escCli(c.nombre) + nuevo + '</h4>' +
+        '<div class="d">' + escCli(fmtDniCli(c.dni)) + (c.telefono ? ' · ' + escCli(c.telefono) : ' · sin teléfono') + '<br>' +
+        escCli([c.direccion, c.localidad].filter(Boolean).join(", ")) + '<br>' +
+        'Pidió acceso ' + haceCli(c.created_at) +
+        (c.estado === "aprobado" ? '<br>Último ingreso: ' + haceCli(c.ultimo_acceso) + ' · ' + (c.accesos || 0) + ' ingresos' : "") + '</div>' +
+        '<div class="pc-fila">' + botones + '</div></div>';
+    }).join("");
+  }
+  async function cambiarEstadoCliente(uid, estado) {
+    const c = CLIENTES_WEB.find(x => x.user_id === uid);
+    if (!c) return;
+    if (estado === "bloqueado" && !confirm("¿Bloquear a " + c.nombre + "? No va a poder entrar más.")) return;
+    const cambios = { estado };
+    if (estado === "aprobado") cambios.aprobado_at = new Date().toISOString();
+    const { error } = await db.from("ClienteWeb").update(cambios).eq("user_id", uid);
+    if (error) { alert("No se pudo cambiar: " + error.message); return; }
+    Object.assign(c, cambios);
+    renderPanelClientes();
+    actualizarBadgePendientes();
+    mostrarDebug(estado === "aprobado" ? "✅ Aprobado: " + c.nombre : "Bloqueado: " + c.nombre);
+  }
+  function exportarClientesExcel() {
+    if (typeof XLSX === "undefined") { alert("No se pudo generar el Excel (falta cargar la librería). Probá de nuevo."); return; }
+    const fmt = iso => iso ? new Date(iso).toLocaleDateString("es-AR") : "";
+    const filas = CLIENTES_WEB.map(c => ({
+      "DNI/CUIT": c.dni, "Nombre": c.nombre, "Teléfono": c.telefono || "", "Dirección": c.direccion || "", "Localidad": c.localidad || "",
+      "Estado": c.estado, "Pidió acceso": fmt(c.created_at), "Último ingreso": c.ultimo_acceso ? fmt(c.ultimo_acceso) : "nunca", "Ingresos": c.accesos || 0
+    }));
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filas), "Clientes web");
+    const nombre = "Clientes_web_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+    XLSX.writeFile(libro, nombre, { bookType: "xlsx" });
+    try { avisoDescarga(nombre); } catch (e) {}
+  }
+
   async function iniciarSesion() {
     const password = document.getElementById("password").value;
     if (!password) {
@@ -1581,6 +1969,7 @@
     esAdmin = true;
     logueado = true;
     actualizarUI();
+    actualizarBadgePendientes();
     await cargarProductos();   // el administrador también ve los artículos del comercio
     mostrarDebug("");
     avisoGrande("✅ Sesión de administrador iniciada", true);
@@ -1588,10 +1977,11 @@
 
   async function cerrarSesion() {
     const eraComercio = esComercio;
-    if (esAdmin || esComercio) await db.auth.signOut();
+    if (esAdmin || esComercio || esCliente) await db.auth.signOut();
     logueado = false;
     esAdmin = false;
     esComercio = false;
+    esCliente = false; datosCliente = null;
     CAMPO_STOCK = "stock";
     localStorage.removeItem("sesionSMMotos");
     if (eraComercio) { try { sessionStorage.setItem("avisoLogin", "Sesión cerrada"); } catch (e) {} location.reload(); return; }
@@ -1624,7 +2014,7 @@
     document.getElementById("btn-historial").style.display = (logueado && esAdmin) ? "" : "none";
     actualizarBotonVenta();
     if (logueado) {
-      estado.textContent = esAdmin ? "Sesión de administrador activa" : (esComercio ? "Sesión del comercio activa" : "Sesión activa");
+      estado.textContent = esAdmin ? "Sesión de administrador activa" : (esComercio ? "Sesión del comercio activa" : (esCliente ? "Sesión de cliente" + (datosCliente && datosCliente.nombre ? ": " + datosCliente.nombre : "") : "Sesión activa"));
       estado.classList.add("activo");
       const bt = document.getElementById("bienvenida-texto");
       bt.textContent = "Ya podés ver los precios en pesos con tu margen de ganancia incluido.";
@@ -1635,17 +2025,21 @@
       document.getElementById("password").value = "";   // la clave no queda escrita en pantalla
       btnSalir.style.display = "inline-block";
       btnAdmin.style.display = (esAdmin || esComercio) ? "block" : "none";
+      document.getElementById("btn-clientes").style.display = "none";
+      document.getElementById("btn-panel-clientes").style.display = esAdmin ? "inline-block" : "none";
     } else {
       estado.textContent = "Sin sesión — precios ocultos";
       estado.classList.remove("activo");
       const bt = document.getElementById("bienvenida-texto");
-      bt.textContent = "Iniciá sesión para ver precios en pesos con tu margen de ganancia incluido.";
+      bt.textContent = "Iniciá sesión para ver precios en pesos con tu margen de ganancia incluido. Clientes: tocá «Ingreso clientes».";
       bt.classList.remove("listo");
       btnIngresar.textContent = "Ingresar";
       btnIngresar.classList.remove("conectado");
       btnIngresar.disabled = false;
       btnSalir.style.display = "none";
       btnAdmin.style.display = "none";
+      document.getElementById("btn-clientes").style.display = "";
+      document.getElementById("btn-panel-clientes").style.display = "none";
     }
   }
 
@@ -1655,18 +2049,24 @@
       if (pend) { sessionStorage.removeItem("avisoLogin"); avisoGrande(pend, true); }
     } catch (e) {}
     const { data } = await db.auth.getSession();
-    if (data && data.session) {
+    const emSes = (data && data.session && data.session.user && data.session.user.email) || "";
+    if (emSes === EMAIL_COMERCIO) {
       logueado = true;
-      if (data.session.user && data.session.user.email === EMAIL_COMERCIO) {
-        esComercio = true;
-        CAMPO_STOCK = "stock_comercio";
-      } else {
-        esAdmin = true;
-      }
+      esComercio = true;
+      CAMPO_STOCK = "stock_comercio";
+    } else if (emSes === ADMIN_EMAIL) {
+      logueado = true;
+      esAdmin = true;
+    } else if (emSes.endsWith(DOMINIO_CLIENTES)) {
+      // Cliente de la web: solo entra si el administrador lo aprobó
+      const rc = await aplicarSesionCliente();
+      if (rc.estado === "sinfila") { try { await db.auth.signOut(); } catch (e) {} }
+      if (!esCliente && rc.estado !== "bloqueado" && localStorage.getItem("sesionSMMotos") === "true") logueado = true;
     } else if (localStorage.getItem("sesionSMMotos") === "true") {
       logueado = true;
     }
     actualizarUI();
+    if (esAdmin) actualizarBadgePendientes();
     cargarConfigGuardada();
     await actualizarDolarAuto(); // máx. 4 s; así los precios salen ya con el dólar de hoy
     // Solo si el margen fue guardado en este aparato (así no se pisa con el valor por defecto)
@@ -2475,7 +2875,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
   async function confirmarVentaStock(cli, items, silencioso){
     // silencioso = true: se usa al exportar el pedido; no pregunta ni interrumpe (salvo que falte stock o falle algo).
     const { data: ses } = await cli.auth.getSession();
-    if(!(ses && ses.session)){
+    if(!sesionStockOk(ses)){
       if(silencioso) return null;
       alert("Solo el administrador o el comercio pueden descontar stock. Iniciá sesión en la web principal.");
       return null;
@@ -3842,7 +4242,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     try {
       if (!HAY_STOCK) return 0;
       const { data: ses } = await db.auth.getSession();
-      if (!(ses && ses.session)) return 0;
+      if (!sesionStockOk(ses)) return 0;
       for (let intento = 0; intento < 2; intento++) {
         const r = await db.from(tablaStock()).select(CAMPO_STOCK).eq("id", producto.id).single();
         if (r.error || !r.data || r.data[CAMPO_STOCK] === null || r.data[CAMPO_STOCK] === undefined) return 0;
@@ -3863,7 +4263,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     try {
       if (!HAY_STOCK || !productoId || !(cantidad > 0)) return;
       const { data: ses } = await db.auth.getSession();
-      if (!(ses && ses.session)) return;
+      if (!sesionStockOk(ses)) return;
       for (let intento = 0; intento < 2; intento++) {
         const r = await db.from(tablaStock()).select(CAMPO_STOCK).eq("id", productoId).single();
         if (r.error || !r.data || r.data[CAMPO_STOCK] === null || r.data[CAMPO_STOCK] === undefined) return;

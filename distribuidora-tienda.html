@@ -1021,7 +1021,7 @@ async function verificarAcceso(){
   let ok = false;
   try{ ok = localStorage.getItem("sesionSMMotos") === "true"; }catch(e){}
   if(!ok){
-    try{ const { data } = await sb.auth.getSession(); ok = !!(data && data.session); }catch(e){}
+    try{ const { data } = await sb.auth.getSession(); const em = data && data.session && data.session.user && data.session.user.email; ok = (em === "admin@smmotos.com" || em === "comercio@smmotos.com"); }catch(e){}
   }
   accesoOk = ok;
   document.body.classList.toggle("sin-acceso", !ok);
@@ -2020,7 +2020,7 @@ function limpiarStockConfirmado(){
 async function confirmarVentaStock(cli, items, silencioso){
   // silencioso = true: se usa al exportar el pedido; no pregunta ni interrumpe (salvo que falte stock o falle algo).
   const { data: ses } = await cli.auth.getSession();
-  if(!(ses && ses.session)){
+  if(!(ses && ses.session && ses.session.user && ["admin@smmotos.com", EMAIL_COMERCIO].includes(ses.session.user.email))){
     if(silencioso) return null;
     alert("Solo el administrador o el comercio pueden descontar stock. Iniciá sesión en la web principal.");
     return null;
@@ -2128,7 +2128,7 @@ async function actualizarBotonConfirmarVenta(){
   const b = document.getElementById("btn-confirmar-venta");
   if(!b) return;
   let admin = false;
-  try{ const { data } = await sb.auth.getSession(); admin = !!(data && data.session); }catch(e){}
+  try{ const { data } = await sb.auth.getSession(); const em = data && data.session && data.session.user && data.session.user.email; admin = (em === "admin@smmotos.com" || em === "comercio@smmotos.com"); }catch(e){}
   b.style.display = admin ? "block" : "none";
 }
 
