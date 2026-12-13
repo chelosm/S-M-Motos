@@ -1981,6 +1981,26 @@ function actualizarBarra(){
   // el detalle correcto siempre.
 }
 
+
+// Lee stock de la tabla que corresponde: la lista mayorista (administrador) o la del comercio (cambios propios).
+// Para el administrador y los clientes hace exactamente lo mismo que antes.
+async function leerFilasStock(cli, campo, cols, columna, valores){
+  if(campo !== "stock_comercio") return cli.from("Producto").select(cols).in(columna, valores);
+  const b = await cli.from("Producto").select("id, codigo, descripcion").in(columna, valores);
+  if(b.error) return b;
+  const base = b.data || [];
+  const idsBuscar = [...new Set(base.map(x => x.id).concat(columna === "id" ? valores : []))];
+  const s = idsBuscar.length ? await cli.from("ProductoComercio").select("id, codigo, descripcion, stock_comercio").in("id", idsBuscar) : { data: [], error: null };
+  if(s.error) return s;
+  const sm = {}; (s.data || []).forEach(x => { sm[x.id] = x; });
+  const out = base.map(x => {
+    const o = sm[x.id];
+    return { id: x.id, codigo: (o && o.codigo != null) ? o.codigo : x.codigo, descripcion: (o && o.descripcion != null) ? o.descripcion : x.descripcion, stock_comercio: o ? o.stock_comercio : null };
+  });
+  (s.data || []).forEach(o => { if(!base.some(x => x.id === o.id)) out.push({ id: o.id, codigo: o.codigo, descripcion: o.descripcion, stock_comercio: o.stock_comercio }); });
+  return { data: out, error: null };
+}
+
 // ===== STOCK: descontar lo vendido (solo administrador) =====
 // Guarda, por producto, cuántas unidades de este pedido ya se descontaron,
 // así apretar "Confirmar venta" dos veces no descuenta dos veces.
@@ -2016,7 +2036,7 @@ async function confirmarVentaStock(cli, items, silencioso){
   const porId = {}, porCodigo = {};
   const falloColumna = e => /stock/i.test((e && e.message) || "");
   if(ids.length){
-    const r = await cli.from("Producto").select(cols).in("id", ids);
+    const r = await leerFilasStock(cli, campo, cols, "id", ids);
     if(r.error){
       if(silencioso) return null;
       alert(falloColumna(r.error) ? "Todavía no está creada la columna de stock en Supabase. Corré primero el SQL que te pasé." : "No se pudo leer el stock: " + r.error.message);
@@ -2025,7 +2045,7 @@ async function confirmarVentaStock(cli, items, silencioso){
     (r.data || []).forEach(p => { porId[p.id] = p; });
   }
   if(codigos.length){
-    const r = await cli.from("Producto").select(cols).in("codigo", codigos);
+    const r = await leerFilasStock(cli, campo, cols, "codigo", codigos);
     if(r.error){
       if(silencioso) return null;
       alert(falloColumna(r.error) ? "Todavía no está creada la columna de stock en Supabase. Corré primero el SQL que te pasé." : "No se pudo leer el stock: " + r.error.message);
@@ -2075,7 +2095,7 @@ async function confirmarVentaStock(cli, items, silencioso){
   const resultado = {};
   const fallaron = [];
   for(const a of aplicar){
-    const r = await cli.from("Producto").update({ [campo]: a.nuevo }).eq("id", a.p.id).eq(campo, a.p[campo]).select("id");
+    const r = await cli.from(campo === "stock_comercio" ? "ProductoComercio" : "Producto").update({ [campo]: a.nuevo }).eq("id", a.p.id).eq(campo, a.p[campo]).select("id");
     if(r.error || !r.data || !r.data.length){ fallaron.push(a.p.codigo); continue; }
     resultado[a.p.id] = a.nuevo;
     confirmados[a.p.id] = necesita[a.p.id];

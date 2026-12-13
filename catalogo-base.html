@@ -876,7 +876,7 @@
     <label style="font-size:0.85rem; display:block;">📦 Stock del comercio (unidades)
       <input type="number" inputmode="numeric" id="editor-stock-comercio" min="0" step="1" placeholder="vacío = sin control de stock" style="margin-top:4px;">
     </label>
-    <div style="font-size:0.75rem; color:var(--texto-tenue); margin-top:6px;">Este artículo solo lo ven el comercio y el administrador. No aparece para los clientes mayoristas ni en la tienda.</div>
+    <div style="font-size:0.75rem; color:var(--texto-tenue); margin-top:6px;">Lo que cargues o cambies acá queda solo en el comercio: no modifica la lista mayorista ni lo ven los clientes ni el administrador.</div>
   </div>
 
   <div id="editor-bloque-tienda" style="margin-bottom:16px; padding:12px; background:var(--asfalto); border-radius:8px;">
@@ -1141,6 +1141,7 @@
   let CAMPO_STOCK = "stock"; // "stock" (admin) o "stock_comercio" (sesión comercio)
   let HAY_COMERCIO = true;   // pasa a false si todavía no se corrió el SQL del comercio
   const puedeStock = () => (esAdmin || esComercio);
+  const tablaStock = () => (CAMPO_STOCK === "stock_comercio" ? "ProductoComercio" : "Producto");
   let HAY_STOCK = true; // pasa a false si todavía no existe la columna "stock" en Supabase
   const PASSWORD_MAYORISTA = "smmotos1234";
   let PRODUCTOS = [];
@@ -1195,7 +1196,7 @@
     while (true) {
       const { data, error } = await db
         .from("Producto")
-        .select("id, codigo, proveedor, descripcion, categoria, precio_usd, margen_pct" + (HAY_STOCK ? ", stock" : "") + (HAY_STOCK && HAY_COMERCIO ? ", stock_comercio, solo_comercio" : ""))
+        .select("id, codigo, proveedor, descripcion, categoria, precio_usd, margen_pct" + (HAY_STOCK ? ", stock" : ""))
         .order("codigo", { ascending: true })
         .range(desde, desde + TANDA - 1);
 
@@ -1229,12 +1230,98 @@
       return;
     }
 
-    // Los artículos que cargó el comercio solo los ven el comercio y el administrador
-    if (!(esAdmin || esComercio)) todos = todos.filter(p => !p.solo_comercio);
+    // Sesión del comercio: sobre la lista mayorista se aplican SUS cambios propios y sus artículos
+    // propios (tabla aparte "ProductoComercio"). La lista mayorista nunca se modifica desde acá.
+    if (esComercio) {
+      const rc = await cargarCambiosComercio();
+      if (rc.error) {
+        HAY_COMERCIO = false;
+        mostrarDebug("⚠️ Comercio: no se pudo leer su catálogo propio (" + (rc.error.message || rc.error) + "). ¿Corriste el SQL del comercio?");
+      } else {
+        HAY_COMERCIO = true;
+        todos = mezclarComercio(todos, rc.data);
+      }
+    }
     PRODUCTOS = todos;
     mostrarDebug("Catálogo cargado: " + PRODUCTOS.length + " productos.");
     poblarFiltroCategorias();
     renderTabla();
+  }
+
+  /* ============================================
+     COMERCIO: cambios propios sobre la lista mayorista
+     (tabla aparte "ProductoComercio"; solo la ve el comercio)
+     ============================================ */
+  const CAMPOS_COMERCIO = ["codigo", "proveedor", "descripcion", "categoria", "precio_usd", "margen_pct"];
+  let BASE_COMERCIO = {};   // id -> valores originales de la lista mayorista (de los productos con cambios propios)
+  async function cargarCambiosComercio() {
+    let filas = [], desde = 0;
+    while (true) {
+      const r = await db.from("ProductoComercio").select("*").range(desde, desde + 999);
+      if (r.error) return { error: r.error };
+      filas = filas.concat(r.data || []);
+      if (!r.data || r.data.length < 1000) break;
+      desde += 1000;
+    }
+    return { data: filas };
+  }
+  function mezclarComercio(base, filas) {
+    const porId = {};
+    filas.forEach(o => { porId[o.id] = o; });
+    BASE_COMERCIO = {};
+    const out = [];
+    base.forEach(p => {
+      const q = Object.assign({}, p);
+      delete q.stock;                 // el stock de la lista mayorista no se usa en el comercio
+      q.stock_comercio = null;
+      const o = porId[p.id];
+      if (o) {
+        if (o.oculto) return;
+        BASE_COMERCIO[p.id] = {};
+        CAMPOS_COMERCIO.forEach(c => { BASE_COMERCIO[p.id][c] = p[c]; });
+        CAMPOS_COMERCIO.forEach(c => {
+          if (o[c] != null) q[c] = (c === "precio_usd" || c === "margen_pct") ? Number(o[c]) : o[c];
+        });
+        q.stock_comercio = o.stock_comercio;
+      }
+      out.push(q);
+    });
+    let hayPropios = false;
+    filas.forEach(o => {
+      if (!o.propio || o.oculto) return;
+      hayPropios = true;
+      out.push({ id: o.id, codigo: o.codigo, proveedor: o.proveedor || "COMERCIO", descripcion: o.descripcion, categoria: o.categoria,
+                 precio_usd: o.precio_usd != null ? Number(o.precio_usd) : 0, margen_pct: o.margen_pct != null ? Number(o.margen_pct) : null,
+                 stock_comercio: o.stock_comercio, propio: true });
+    });
+    if (hayPropios) out.sort((a, b) => ((a.codigo || "") < (b.codigo || "") ? -1 : (a.codigo || "") > (b.codigo || "") ? 1 : 0));
+    return out;
+  }
+  // Guarda un cambio del comercio: solo se anotan los campos que difieren de la lista mayorista.
+  async function guardarEnComercio(d) {
+    const nuevo = { codigo: d.codigo, proveedor: d.proveedor, descripcion: d.descripcion, categoria: d.categoria, precio_usd: d.precio_usd, margen_pct: d.margen_pct };
+    let fila;
+    if (productoEditandoId && !productoEditandoPropio) {
+      const actual = PRODUCTOS.find(p => p.id === productoEditandoId) || {};
+      const orig = BASE_COMERCIO[productoEditandoId] || actual;
+      fila = { id: productoEditandoId, stock_comercio: d.stockCom };
+      CAMPOS_COMERCIO.forEach(c => {
+        const nv = nuevo[c], bv = orig[c];
+        const vacioN = (nv === null || nv === undefined || nv === ""), vacioB = (bv === null || bv === undefined || bv === "");
+        const igual = (c === "precio_usd" || c === "margen_pct")
+          ? ((vacioN && vacioB) || (!vacioN && !vacioB && Number(nv) === Number(bv)))
+          : ((vacioN && vacioB) || (!vacioN && !vacioB && String(nv).trim() === String(bv).trim()));
+        fila[c] = igual ? null : nv;
+      });
+    } else if (productoEditandoId) {
+      fila = Object.assign({ id: productoEditandoId, propio: true, stock_comercio: d.stockCom }, nuevo);
+    } else {
+      fila = Object.assign({ id: "C-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), propio: true, stock_comercio: d.stockCom }, nuevo);
+      if (!fila.proveedor) fila.proveedor = "COMERCIO";
+    }
+    fila.updated_at = new Date().toISOString();
+    const { error } = await db.from("ProductoComercio").upsert(fila, { onConflict: "id" });
+    if (error) throw error;
   }
 
   function poblarFiltroCategorias() {
@@ -1983,7 +2070,9 @@ function bqParecidos(lista, textoDe, qp, max){
       if (isNaN(valor) || valor < 0) { estado.textContent = "Poné un número entero (0 o más)."; return; }
     }
     estado.textContent = "Guardando...";
-    const { error } = await db.from("Producto").update({ [CAMPO_STOCK]: valor }).eq("id", id);
+    const { error } = esComercio
+      ? await db.from("ProductoComercio").upsert({ id, stock_comercio: valor }, { onConflict: "id" })
+      : await db.from("Producto").update({ [CAMPO_STOCK]: valor }).eq("id", id);
     if (error) {
       estado.textContent = /stock/i.test(error.message || "") ? "Falta crear la columna de stock en Supabase (corré el SQL)." : "Error: " + error.message;
       return;
@@ -2032,6 +2121,7 @@ function bqParecidos(lista, textoDe, qp, max){
      existe, edita esa fila; si no, crea una nueva.
      ============================================ */
   let productoEditandoId = null;
+  let productoEditandoPropio = false;   // sesión comercio: true si es un artículo que solo existe en el comercio
 
   function abrirEditorProducto() {
     if (!logueado) return;
@@ -2040,7 +2130,7 @@ function bqParecidos(lista, textoDe, qp, max){
     const bloqueSc = document.getElementById("editor-bloque-stock-comercio");
     if (bloqueSc) bloqueSc.style.display = esComercio ? "" : "none";
     const stIni = document.getElementById("editor-stock-comercio"); if (stIni) stIni.value = "";
-    productoEditandoId = null;
+    productoEditandoId = null; productoEditandoPropio = false;
     document.getElementById("editor-buscar-codigo").value = "";
     document.getElementById("editor-codigo").value = "";
     document.getElementById("editor-proveedor").value = "";
@@ -2069,13 +2159,9 @@ function bqParecidos(lista, textoDe, qp, max){
       return;
     }
     const p = PRODUCTOS.find(pr => (pr.codigo || "").toLowerCase() === codigo.toLowerCase());
-    if (p && esComercio && !p.solo_comercio) {
-      productoEditandoId = null;
-      estado.textContent = "Ese código es de la lista mayorista y no se puede cambiar desde el comercio. Su stock lo cargás tocando el producto en la lista.";
-      return;
-    }
     if (p) {
       productoEditandoId = p.id;
+      productoEditandoPropio = !!p.propio;
       const stEd = document.getElementById("editor-stock-comercio"); if (stEd) stEd.value = (p.stock_comercio != null ? p.stock_comercio : "");
       document.getElementById("editor-codigo").value = p.codigo || "";
       document.getElementById("editor-proveedor").value = p.proveedor || "";
@@ -2083,10 +2169,12 @@ function bqParecidos(lista, textoDe, qp, max){
       document.getElementById("editor-categoria").value = p.categoria || "";
       document.getElementById("editor-precio-usd").value = p.precio_usd != null ? p.precio_usd : "";
       document.getElementById("editor-margen-pct").value = (p.margen_pct != null && p.margen_pct !== "") ? p.margen_pct : "";
-      document.getElementById("editor-btn-eliminar").style.display = "block";
-      estado.textContent = "✏️ Editando producto existente (" + p.codigo + "). Guardá para actualizarlo.";
+      document.getElementById("editor-btn-eliminar").style.display = (esComercio && !p.propio) ? "none" : "block";
+      estado.textContent = esComercio && !p.propio
+        ? "✏️ Editando " + p.codigo + " solo para el comercio. La lista mayorista no cambia."
+        : "✏️ Editando producto existente (" + p.codigo + "). Guardá para actualizarlo.";
     } else {
-      productoEditandoId = null;
+      productoEditandoId = null; productoEditandoPropio = false;
       document.getElementById("editor-codigo").value = codigo;
       document.getElementById("editor-proveedor").value = "";
       document.getElementById("editor-descripcion").value = "";
@@ -2133,15 +2221,16 @@ function bqParecidos(lista, textoDe, qp, max){
 
     estado.textContent = "Guardando...";
     try {
-      if (productoEditandoId) {
+      if (esComercio) {
+        // El comercio nunca escribe en la lista mayorista: sus cambios van a su tabla propia.
+        await guardarEnComercio({ codigo, proveedor, descripcion, categoria, precio_usd, margen_pct, stockCom });
+      } else if (productoEditandoId) {
         const cambios = { codigo, proveedor, descripcion, categoria, precio_usd, margen_pct };
-        if (esComercio) cambios.stock_comercio = stockCom;
         const { error } = await db.from("Producto").update(cambios).eq("id", productoEditandoId);
         if (error) throw error;
       } else {
         const nuevoId = "WEB-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
         const fila = { id: nuevoId, codigo, proveedor: proveedor || (esComercio ? "COMERCIO" : proveedor), descripcion, categoria, precio_usd, margen_pct };
-        if (esComercio) { fila.solo_comercio = true; fila.stock_comercio = stockCom; }
         const { error } = await db.from("Producto").insert(fila);
         if (error) throw error;
       }
@@ -2166,13 +2255,14 @@ function bqParecidos(lista, textoDe, qp, max){
 
   async function eliminarProductoEditor() {
     if (!productoEditandoId) return;
+    if (esComercio && !productoEditandoPropio) return;   // el comercio no borra productos de la lista mayorista
     const codigo = document.getElementById("editor-codigo").value;
     const estado = document.getElementById("editor-estado");
     if (!confirm("¿Seguro que querés eliminar el producto \"" + codigo + "\"? Esto no se puede deshacer.")) return;
 
     estado.textContent = "Eliminando...";
     try {
-      const { error } = await db.from("Producto").delete().eq("id", productoEditandoId);
+      const { error } = await db.from(esComercio ? "ProductoComercio" : "Producto").delete().eq("id", productoEditandoId);
       if (error) throw error;
       mostrarDebug("Producto eliminado.");
       cerrarEditorProducto();
@@ -2348,7 +2438,27 @@ function bqParecidos(lista, textoDe, qp, max){
   }
 
 
-  // ===== STOCK: descontar lo vendido (solo administrador) =====
+  
+// Lee stock de la tabla que corresponde: la lista mayorista (administrador) o la del comercio (cambios propios).
+// Para el administrador y los clientes hace exactamente lo mismo que antes.
+async function leerFilasStock(cli, campo, cols, columna, valores){
+  if(campo !== "stock_comercio") return cli.from("Producto").select(cols).in(columna, valores);
+  const b = await cli.from("Producto").select("id, codigo, descripcion").in(columna, valores);
+  if(b.error) return b;
+  const base = b.data || [];
+  const idsBuscar = [...new Set(base.map(x => x.id).concat(columna === "id" ? valores : []))];
+  const s = idsBuscar.length ? await cli.from("ProductoComercio").select("id, codigo, descripcion, stock_comercio").in("id", idsBuscar) : { data: [], error: null };
+  if(s.error) return s;
+  const sm = {}; (s.data || []).forEach(x => { sm[x.id] = x; });
+  const out = base.map(x => {
+    const o = sm[x.id];
+    return { id: x.id, codigo: (o && o.codigo != null) ? o.codigo : x.codigo, descripcion: (o && o.descripcion != null) ? o.descripcion : x.descripcion, stock_comercio: o ? o.stock_comercio : null };
+  });
+  (s.data || []).forEach(o => { if(!base.some(x => x.id === o.id)) out.push({ id: o.id, codigo: o.codigo, descripcion: o.descripcion, stock_comercio: o.stock_comercio }); });
+  return { data: out, error: null };
+}
+
+// ===== STOCK: descontar lo vendido (solo administrador) =====
   // Guarda, por producto, cuántas unidades de este pedido ya se descontaron,
   // así apretar "Confirmar venta" dos veces no descuenta dos veces.
   const CLAVE_STOCK_CONFIRMADO = "presupuestoStockConfirmado";
@@ -2381,7 +2491,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     const porId = {}, porCodigo = {};
     const falloColumna = e => /stock/i.test((e && e.message) || "");
     if(ids.length){
-      const r = await cli.from("Producto").select(cols).in("id", ids);
+      const r = await leerFilasStock(cli, campo, cols, "id", ids);
       if(r.error){
         if(silencioso) return null;
         alert(falloColumna(r.error) ? "Todavía no está creada la columna de stock en Supabase. Corré primero el SQL que te pasé." : "No se pudo leer el stock: " + r.error.message);
@@ -2390,7 +2500,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
       (r.data || []).forEach(p => { porId[p.id] = p; });
     }
     if(codigos.length){
-      const r = await cli.from("Producto").select(cols).in("codigo", codigos);
+      const r = await leerFilasStock(cli, campo, cols, "codigo", codigos);
       if(r.error){
         if(silencioso) return null;
         alert(falloColumna(r.error) ? "Todavía no está creada la columna de stock en Supabase. Corré primero el SQL que te pasé." : "No se pudo leer el stock: " + r.error.message);
@@ -2440,7 +2550,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     const resultado = {};
     const fallaron = [];
     for(const a of aplicar){
-      const r = await cli.from("Producto").update({ [campo]: a.nuevo }).eq("id", a.p.id).eq(campo, a.p[campo]).select("id");
+      const r = await cli.from(campo === "stock_comercio" ? "ProductoComercio" : "Producto").update({ [campo]: a.nuevo }).eq("id", a.p.id).eq(campo, a.p[campo]).select("id");
       if(r.error || !r.data || !r.data.length){ fallaron.push(a.p.codigo); continue; }
       resultado[a.p.id] = a.nuevo;
       confirmados[a.p.id] = necesita[a.p.id];
@@ -3734,11 +3844,11 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
       const { data: ses } = await db.auth.getSession();
       if (!(ses && ses.session)) return 0;
       for (let intento = 0; intento < 2; intento++) {
-        const r = await db.from("Producto").select(CAMPO_STOCK).eq("id", producto.id).single();
+        const r = await db.from(tablaStock()).select(CAMPO_STOCK).eq("id", producto.id).single();
         if (r.error || !r.data || r.data[CAMPO_STOCK] === null || r.data[CAMPO_STOCK] === undefined) return 0;
         const actual = r.data[CAMPO_STOCK];
         const nuevo = Math.max(0, actual - cantidad);
-        const u = await db.from("Producto").update({ [CAMPO_STOCK]: nuevo }).eq("id", producto.id).eq(CAMPO_STOCK, actual).select("id");
+        const u = await db.from(tablaStock()).update({ [CAMPO_STOCK]: nuevo }).eq("id", producto.id).eq(CAMPO_STOCK, actual).select("id");
         if (!u.error && u.data && u.data.length) {
           producto[CAMPO_STOCK] = nuevo;
           if (actual < cantidad) mostrarDebug("⚠️ " + producto.codigo + ": había solo " + actual + " en stock (queda en 0)");
@@ -3755,10 +3865,10 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
       const { data: ses } = await db.auth.getSession();
       if (!(ses && ses.session)) return;
       for (let intento = 0; intento < 2; intento++) {
-        const r = await db.from("Producto").select(CAMPO_STOCK).eq("id", productoId).single();
+        const r = await db.from(tablaStock()).select(CAMPO_STOCK).eq("id", productoId).single();
         if (r.error || !r.data || r.data[CAMPO_STOCK] === null || r.data[CAMPO_STOCK] === undefined) return;
         const nuevo = r.data[CAMPO_STOCK] + cantidad;
-        const u = await db.from("Producto").update({ [CAMPO_STOCK]: nuevo }).eq("id", productoId).eq(CAMPO_STOCK, r.data[CAMPO_STOCK]).select("id");
+        const u = await db.from(tablaStock()).update({ [CAMPO_STOCK]: nuevo }).eq("id", productoId).eq(CAMPO_STOCK, r.data[CAMPO_STOCK]).select("id");
         if (!u.error && u.data && u.data.length) {
           const p = PRODUCTOS.find(pr => pr.id === productoId);
           if (p) p[CAMPO_STOCK] = nuevo;
