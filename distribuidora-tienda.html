@@ -782,6 +782,34 @@ function bqEvaluar(texto, qp){
   if (qp.length >= 2 && !falloNum && tipoOk && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
   return null;
 }
+// Cuánto arriba está la palabra pedida dentro de la descripción: "ZAPATA FRENO..." (al principio) vale más que "RESORTE ... A ZAPATA SET".
+function bqBonusInicio(desc, qp){
+  const w = qp.find(x => !/^\d+$/.test(x));
+  if (!w) return 0;
+  const toks = bqNorm(desc).split(/[^a-z0-9]+/).filter(Boolean);
+  const vs = bqVariantes(w);
+  const i = toks.findIndex(t => vs.some(v => t === v || t.startsWith(v)));
+  return i < 0 ? 0 : Math.max(0, 30 - 5 * i);
+}
+const BQ_GENERICAS = new Set(["kit","juego","jgo","par","set","pack","combo"]);
+// Posición de una palabra dentro de la descripción (0 = es lo primero que dice el nombre).
+function bqPosPalabra(desc, w){
+  const toks = bqNorm(desc).split(/[^a-z0-9]+/).filter(t => t && !BQ_VACIAS.has(t) && !BQ_GENERICAS.has(t));   // sin "de", "para", "kit", etc.
+  const vs = bqVariantes(w);
+  return toks.findIndex(t => vs.some(v => t === v || t.startsWith(v)));
+}
+// Si buscan "zapata", solo deben salir las zapatas (la descripción empieza con eso), no un cable o un resorte que
+// la nombran de pasada. Se toma como "el repuesto" la palabra que más descripciones tienen al principio.
+// Si no hay ninguna así, se deja todo como estaba.
+function bqSoloPrincipales(lista, descDe, qp){
+  if (lista.length < 2) return lista;
+  const palabras = qp.filter(x => !/^\d+$/.test(x));
+  let mejor = null, mejorN = 0;
+  palabras.forEach(w => { let n = 0; lista.forEach(it => { if (bqPosPalabra(descDe(it), w) === 0) n++; }); if (n > mejorN) { mejorN = n; mejor = w; } });
+  if (!mejor) return lista;
+  const pr = lista.filter(it => { const i = bqPosPalabra(descDe(it), mejor); return i === 0; });
+  return pr.length ? pr : lista;
+}
 function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
 // Los más parecidos (coinciden con parte de lo escrito), del mejor al peor
 function bqParecidos(lista, textoDe, qp, max){
@@ -1218,7 +1246,15 @@ function renderGrid(){
     }
   }
   // Los productos en oferta suben arriba de todo; el resto mantiene su orden habitual.
-  visibles.sort((a, b) => (b.oferta ? 1 : 0) - (a.oferta ? 1 : 0));
+  if(busqueda.trim()) visibles = bqSoloPrincipales(visibles, p => p.nombre || "", bqPalabras(busqueda));
+  if(busqueda.trim()){
+    // Con una búsqueda: primero las ofertas y, dentro de cada grupo, lo que más se parece a lo escrito
+    const qpR = bqPalabras(busqueda), rk = new Map();
+    visibles.forEach(p => { const r = bqEvaluar(textoBusquedaTienda(p), qpR); rk.set(p, (r ? r.score : 0) + bqBonusInicio(p.nombre || "", qpR)); });
+    visibles.sort((a, b) => ((b.oferta ? 1 : 0) - (a.oferta ? 1 : 0)) || (rk.get(b) - rk.get(a)));
+  } else {
+    visibles.sort((a, b) => (b.oferta ? 1 : 0) - (a.oferta ? 1 : 0));
+  }
   idsGridActual = visibles.map(p => p.id);
 
   // Las sugerencias de precio del proveedor son información interna (a veces precio de costo):

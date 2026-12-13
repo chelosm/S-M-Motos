@@ -1698,6 +1698,34 @@ function bqEvaluar(texto, qp){
   if (qp.length >= 2 && !falloNum && tipoOk && ok >= Math.ceil(qp.length / 2)) return { tipo: "parcial", score };
   return null;
 }
+// Cuánto arriba está la palabra pedida dentro de la descripción: "ZAPATA FRENO..." (al principio) vale más que "RESORTE ... A ZAPATA SET".
+function bqBonusInicio(desc, qp){
+  const w = qp.find(x => !/^\d+$/.test(x));
+  if (!w) return 0;
+  const toks = bqNorm(desc).split(/[^a-z0-9]+/).filter(Boolean);
+  const vs = bqVariantes(w);
+  const i = toks.findIndex(t => vs.some(v => t === v || t.startsWith(v)));
+  return i < 0 ? 0 : Math.max(0, 30 - 5 * i);
+}
+const BQ_GENERICAS = new Set(["kit","juego","jgo","par","set","pack","combo"]);
+// Posición de una palabra dentro de la descripción (0 = es lo primero que dice el nombre).
+function bqPosPalabra(desc, w){
+  const toks = bqNorm(desc).split(/[^a-z0-9]+/).filter(t => t && !BQ_VACIAS.has(t) && !BQ_GENERICAS.has(t));   // sin "de", "para", "kit", etc.
+  const vs = bqVariantes(w);
+  return toks.findIndex(t => vs.some(v => t === v || t.startsWith(v)));
+}
+// Si buscan "zapata", solo deben salir las zapatas (la descripción empieza con eso), no un cable o un resorte que
+// la nombran de pasada. Se toma como "el repuesto" la palabra que más descripciones tienen al principio.
+// Si no hay ninguna así, se deja todo como estaba.
+function bqSoloPrincipales(lista, descDe, qp){
+  if (lista.length < 2) return lista;
+  const palabras = qp.filter(x => !/^\d+$/.test(x));
+  let mejor = null, mejorN = 0;
+  palabras.forEach(w => { let n = 0; lista.forEach(it => { if (bqPosPalabra(descDe(it), w) === 0) n++; }); if (n > mejorN) { mejorN = n; mejor = w; } });
+  if (!mejor) return lista;
+  const pr = lista.filter(it => { const i = bqPosPalabra(descDe(it), mejor); return i === 0; });
+  return pr.length ? pr : lista;
+}
 function bqCoincide(texto, qp){ if (!qp.length) return false; const r = bqEvaluar(texto, qp); return !!r && r.tipo === "full"; }
 // Los más parecidos (coinciden con parte de lo escrito), del mejor al peor
 function bqParecidos(lista, textoDe, qp, max){
@@ -1743,6 +1771,18 @@ function bqParecidos(lista, textoDe, qp, max){
         // Tolera faltas de ortografía, plurales y palabras como "de", "para", "con"
         return bqCoincide(p.codigo + " " + (p.descripcion || "") + " " + (p.proveedor || ""), qp);
       });
+      // Lo más parecido a lo escrito va arriba: código igual, y el repuesto pedido al principio de la descripción
+      if (lista.length > 1 && qp.length) {
+        const rank = p => {
+          const cod = (p.codigo || "").toLowerCase().replace(/\s+/g, "");
+          if (busquedaSinEspacios.length >= 3 && cod.includes(busquedaSinEspacios)) return 500;
+          const r = bqEvaluar(p.codigo + " " + (p.descripcion || "") + " " + (p.proveedor || ""), qp);
+          return (r ? r.score : 0) + bqBonusInicio(p.descripcion || "", qp);
+        };
+        const rk = new Map(lista.map(p => [p, rank(p)]));
+        lista = lista.slice().sort((a, b) => rk.get(b) - rk.get(a));
+      }
+      lista = bqSoloPrincipales(lista, p => p.descripcion || "", qp);
       // Si no hay nada exacto, se muestran los más parecidos
       if (lista.length === 0 && qp.length >= 2) {
         lista = bqParecidos(baseBusqueda, p => p.codigo + " " + (p.descripcion || "") + " " + (p.proveedor || ""), qp, 60);
@@ -4386,11 +4426,11 @@ const CHELITO_REGLAS = {
       const cod = (p.codigo || "").toLowerCase().replace(/\s+/g, "");
       let sc = null, tipo = null;
       if(sinEsp.length >= 3 && cod.includes(sinEsp)) { sc = 1000; tipo = "full"; }
-      else { const r = bqEvaluar(p.codigo + " " + (p.descripcion || "") + " " + (p.proveedor || ""), qp); if(r){ sc = r.score + (r.tipo === "full" ? 100 : r.tipo === "casi" ? 50 : 0); tipo = r.tipo; } }
+      else { const r = bqEvaluar(p.codigo + " " + (p.descripcion || "") + " " + (p.proveedor || ""), qp); if(r){ sc = r.score + (r.tipo === "full" ? 100 : r.tipo === "casi" ? 50 : 0) + bqBonusInicio(p.descripcion || "", qp); tipo = r.tipo; } }
       if(sc !== null) lista.push({ p, sc, tipo });
     });
     lista.sort((x, y) => y.sc - x.sc);
-    return { qp, lista };
+    return { qp, lista: bqSoloPrincipales(lista, it => it.p.descripcion || "", qp) };
   }
   function hayQueAclarar(qp){
     return qp.some(w => CHELITO_REGLAS.ambiguos.indexOf(w) >= 0) && !qp.some(w => CHELITO_REGLAS.modelos.indexOf(w) >= 0);
