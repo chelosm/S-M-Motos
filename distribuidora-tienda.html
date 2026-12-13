@@ -97,6 +97,10 @@
     max-width:1000px;
     margin:0 auto;
   }
+  #lineas{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 0;max-width:1000px;margin:0 auto;}
+  #lineas:empty{display:none;}
+  #lineas button{flex:0 0 auto;background:#f4f2ec;border:1px solid var(--borde);border-radius:20px;padding:8px 14px;font-size:0.82rem;font-weight:700;cursor:pointer;white-space:nowrap;}
+  #lineas button.activo{background:#111;color:var(--amarillo);border-color:#111;}
   #tabs button{
     flex:0 0 auto;
     background:#f4f2ec;
@@ -409,7 +413,7 @@
   }
   /* PC muy ancha: el contenido usa más ancho (antes quedaba en 1000px con bordes vacíos) */
   @media (min-width: 1100px) {
-    #buscador-wrap, #tabs, #grid, #cart-bar > div{max-width:1600px;}
+    #buscador-wrap, #lineas, #tabs, #grid, #cart-bar > div{max-width:1600px;}
   }
   /* ===== Puerta de acceso: solo con sesión iniciada en la web principal ===== */
   #puerta-acceso{display:none;min-height:100vh;align-items:center;justify-content:center;padding:24px;background:#f5f5f5;font-family:inherit;}
@@ -452,7 +456,8 @@
   <input type="text" id="buscador" placeholder="Buscar por nombre o código" oninput="onBuscadorInput()">
 </div>
 <div id="debug-dolar" style="text-align:center; font-size:0.75rem; color:#999; padding:4px;"></div>
-<div id="tabs"></div>
+<div id="lineas"></div>
+  <div id="tabs"></div>
 
 <div id="grid">Cargando productos...</div>
 
@@ -524,6 +529,8 @@
         <input type="text" id="f-nombre" placeholder="Nombre del producto">
         <input type="text" id="f-codigo" placeholder="Código del producto (opcional)" onchange="buscarPrecioProveedor()">
         <small id="f-codigo-hint" style="color:var(--gris);display:block;margin:-4px 0 8px;"></small>
+        <input type="text" id="f-linea" list="lista-lineas" placeholder="Línea (ej: Motos, Bicis) — vacío = Motos">
+        <datalist id="lista-lineas"></datalist>
         <input type="text" id="f-rubro" placeholder="Rubro (ej: Repuestos, Accesorios, LED, Bulonería)">
 
         <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:700;">
@@ -665,6 +672,17 @@ function conMargen(precioCosto){
   return Math.round(precioCosto * (1 + margenSugerido/100));
 }
 let rubroActivo = "";
+let lineaActiva = "";
+const LINEA_BASE = "Motos";
+function lineaDe(p){ return ((p && p.linea) || LINEA_BASE).toString().trim() || LINEA_BASE; }
+function mismaLinea(a,b){ return a.toLowerCase() === b.toLowerCase(); }
+function listaLineas(){
+  const vistas = {}, out = [];
+  productos.filter(p=>p.foto_url).forEach(p=>{ const l = lineaDe(p); if(!vistas[l.toLowerCase()]){ vistas[l.toLowerCase()] = 1; out.push(l); } });
+  out.sort((a,b)=> mismaLinea(a,LINEA_BASE) ? -1 : mismaLinea(b,LINEA_BASE) ? 1 : a.localeCompare(b));
+  return out;
+}
+function hayColumnaLinea(){ return productos.length > 0 && Object.prototype.hasOwnProperty.call(productos[0], "linea"); }
 let editandoId = null;
 let coloresTemp = []; // colores que se están cargando/editando en el form admin
 let variantesTemp = []; // variantes de modelo que se están cargando/editando en el form admin
@@ -1092,8 +1110,9 @@ async function vincularCostosDelCatalogo(){
 }
 
 function renderTabs(){
+  renderLineas();
   const cont = document.getElementById("tabs");
-  const rubros = [...new Set(productos.filter(p=>p.foto_url).map(p=>p.rubro).filter(Boolean))].sort();
+  const rubros = [...new Set(productos.filter(p=>p.foto_url && (!lineaActiva || mismaLinea(lineaDe(p), lineaActiva))).map(p=>p.rubro).filter(Boolean))].sort();
   if(rubros.length === 0){
     cont.innerHTML = "";
     return;
@@ -1103,6 +1122,20 @@ function renderTabs(){
     html += `<button class="${rubroActivo===r?'activo':''}" onclick="filtrarRubro('${r.replace(/'/g,"\\'")}')">${r}</button>`;
   });
   cont.innerHTML = html;
+}
+
+function renderLineas(){
+  const cont = document.getElementById("lineas");
+  const dl = document.getElementById("lista-lineas");
+  if(dl){ const todas = [...new Set(productos.map(lineaDe))]; if(!todas.some(l=>mismaLinea(l,LINEA_BASE))) todas.unshift(LINEA_BASE); dl.innerHTML = todas.map(l=>`<option value="${l}">`).join(""); }
+  const ls = listaLineas();
+  if(ls.length < 2){ cont.innerHTML = ""; lineaActiva = ""; return; }   // con una sola línea no se muestra nada
+  if(!lineaActiva || !ls.some(l=>mismaLinea(l, lineaActiva))) lineaActiva = ls[0];
+  cont.innerHTML = ls.map(l => `<button class="${mismaLinea(l,lineaActiva)?'activo':''}" onclick="elegirLinea('${l.replace(/'/g,"\\'")}')">${l}</button>`).join("");
+}
+function elegirLinea(l){
+  lineaActiva = l; rubroActivo = "";
+  renderGrid(); renderTabs();
 }
 
 function filtrarRubro(r){
@@ -1121,11 +1154,11 @@ function renderGrid(){
     // Si hay una búsqueda activa, ignoramos la pestaña/categoría y buscamos en todo
     // el catálogo de la tienda (incluye productos sin foto y sin categoría asignada).
   } else if(rubroActivo){
-    visibles = visibles.filter(p => p.rubro === rubroActivo && p.foto_url);
+    visibles = visibles.filter(p => p.rubro === rubroActivo && p.foto_url && (!lineaActiva || mismaLinea(lineaDe(p), lineaActiva)));
   } else {
     // En "Destacados" sin buscar nada, mostramos solo los destacados (oferta) para que cargue
     // más rápido — para ver el resto, hay que elegir una categoría o buscar algo.
-    visibles = visibles.filter(p => p.oferta && p.foto_url);
+    visibles = visibles.filter(p => p.oferta && p.foto_url && (!lineaActiva || mismaLinea(lineaDe(p), lineaActiva)));
   }
   const baseBusqueda = visibles;
   visibles = visibles.filter(p => coincideBusqueda(p, busqueda));
@@ -2654,14 +2687,22 @@ async function agregarProducto(){
     foto_url = url;
   }
 
+  const linea = (document.getElementById("f-linea").value || "").trim();
+  const extra = {};
+  if(hayColumnaLinea()) extra.linea = (!linea || mismaLinea(linea, LINEA_BASE)) ? null : linea;
+  else if(linea && !mismaLinea(linea, LINEA_BASE)){
+    alert("Para usar líneas distintas de Motos falta crear la columna 'linea' en Supabase. Corré primero el SQL que te pasé y recargá la página.");
+    return;
+  }
+
   let error;
   if(editandoId){
     ({ error } = await sb.from("DistribuidoraTienda").update({
-      nombre, codigo, rubro, precio, pack_size: pack, oferta, foto_url, colores: coloresTemp, variantes: variantesTemp
+      nombre, codigo, rubro, precio, pack_size: pack, oferta, foto_url, colores: coloresTemp, variantes: variantesTemp, ...extra
     }).eq("id", editandoId));
   } else {
     ({ error } = await sb.from("DistribuidoraTienda").insert({
-      nombre, codigo, rubro, precio, pack_size: pack, oferta, activo: true, foto_url, colores: coloresTemp, variantes: variantesTemp
+      nombre, codigo, rubro, precio, pack_size: pack, oferta, activo: true, foto_url, colores: coloresTemp, variantes: variantesTemp, ...extra
     }));
   }
   if(error){
@@ -2710,6 +2751,7 @@ function editarProducto(id){
   document.getElementById("f-nombre").value = p.nombre || "";
   document.getElementById("f-codigo").value = p.codigo || "";
   document.getElementById("f-rubro").value = p.rubro || "";
+  document.getElementById("f-linea").value = p.linea || "";
   document.getElementById("f-precio").value = p.precio || "";
   document.getElementById("f-pack").value = p.pack_size || 1;
   document.getElementById("f-oferta").checked = !!p.oferta;
@@ -2730,6 +2772,7 @@ function cancelarEdicion(){
   document.getElementById("f-codigo").value = "";
   document.getElementById("f-codigo-hint").textContent = "";
   document.getElementById("f-rubro").value = "";
+  document.getElementById("f-linea").value = "";
   document.getElementById("f-tambien-catalogo").checked = false;
   document.getElementById("f-catalogo-proveedor").value = "";
   document.getElementById("f-catalogo-costo-usd").value = "";
