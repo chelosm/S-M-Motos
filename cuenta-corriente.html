@@ -112,6 +112,22 @@
   .clienteItem .nombre{font-weight:600;}
   .clienteItem .saldo.deudor{color:var(--rojo);font-weight:600;}
   .clienteItem .saldo.favor{color:var(--verde);font-weight:600;}
+  .bdg{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:10px;margin-top:3px;}
+  .bdg.amarillo{background:#fff3b0;color:#7a5d00;}
+  .bdg.naranja{background:#ffd9a8;color:#8a4600;}
+  .bdg.rojo{background:#f7c6c0;color:#8e1b10;}
+  .bdg.verde{background:#d4f0dc;color:#1e6b34;}
+  .clienteItem.verde{border-left:5px solid #1e7e34;}
+  .clienteItem.amarillo{border-left:5px solid #F5C518;}
+  .clienteItem.naranja{border-left:5px solid #f08a00;}
+  .clienteItem.rojo{border-left:5px solid #c0392b;}
+  #avisoDeuda{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  #avisoDeuda .chip{flex:1;min-width:90px;text-align:center;padding:8px 6px;border-radius:8px;font-size:.78rem;font-weight:700;cursor:pointer;border:2px solid transparent;}
+  #avisoDeuda .chip b{display:block;font-size:1.2rem;}
+  #avisoDeuda .chip.amarillo{background:#fff3b0;color:#7a5d00;}
+  #avisoDeuda .chip.naranja{background:#ffd9a8;color:#8a4600;}
+  #avisoDeuda .chip.rojo{background:#f7c6c0;color:#8e1b10;}
+  #avisoDeuda .chip.sel{border-color:var(--negro);}
   .totalGeneral{
     text-align:right;font-weight:700;padding:10px 8px;font-size:1rem;
   }
@@ -190,6 +206,7 @@
     <!-- RESUMEN GENERAL -->
     <div id="vistaResumen">
       <div class="card">
+        <div id="avisoDeuda"></div>
         <input type="text" id="buscadorClientes" placeholder="Buscar cliente..." oninput="renderListaClientes()">
         <button class="btn" style="width:100%;margin-bottom:10px;" onclick="mostrarFormNuevoCliente()">+ Nuevo cliente</button>
         <div id="formNuevoCliente" class="hidden">
@@ -799,11 +816,77 @@ function mostrarTab(cual){
 }
 
 /* ---------- CLIENTES: cargar y listar ---------- */
+
+/* ---------- ANTIGÜEDAD DE LA DEUDA (avisos por color) ---------- */
+const DIAS_AVISO = 27;   // desde acá: amarillo (faltan 3 días para los 30)
+const DIAS_VENCE = 30;   // plazo
+const DIAS_GRAVE = 45;   // desde acá: rojo
+let filtroDeuda = null;  // 'amarillo' | 'naranja' | 'rojo' | null
+
+function diasDesde(fechaISO){
+  const [a,m,d] = fechaISO.split('-').map(Number);
+  const h = new Date();
+  const hoy = Date.UTC(h.getFullYear(), h.getMonth(), h.getDate());
+  return Math.max(0, Math.round((hoy - Date.UTC(a,m-1,d))/86400000));
+}
+
+// Los pagos se aplican a las ventas más viejas primero. La deuda más vieja que queda impaga marca los días.
+function calcularAntiguedadDeuda(movs){
+  const porCliente = {};
+  movs.forEach(m=>{ (porCliente[m.cliente_id] = porCliente[m.cliente_id] || []).push(m); });
+  clientes.forEach(c=>{
+    c.dias = null; c.estado = 'verde';
+    if(!(c.saldo > 0)) return;
+    const lotes = [];
+    (porCliente[c.id]||[]).forEach(m=>{
+      let pagos = (Number(m.deposito)||0)+(Number(m.cheque)||0)+(Number(m.echeq)||0)+(Number(m.pago)||0);
+      const v = Number(m.venta)||0;
+      if(v > 0) lotes.push({fecha:m.fecha, monto:v}); else pagos += -v;
+      while(pagos > 0.005 && lotes.length){
+        if(lotes[0].monto <= pagos + 0.005){ pagos -= lotes[0].monto; lotes.shift(); }
+        else { lotes[0].monto -= pagos; pagos = 0; }
+      }
+    });
+    if(!lotes.length) return;
+    c.estado = 'verde';
+    c.dias = diasDesde(lotes[0].fecha);
+    if(c.dias >= DIAS_GRAVE) c.estado = 'rojo';
+    else if(c.dias > DIAS_VENCE) c.estado = 'naranja';
+    else if(c.dias >= DIAS_AVISO) c.estado = 'amarillo';
+  });
+}
+
+function textoDeuda(c){
+  if(c.estado==='verde'){
+    if(c.saldo < 0) return 'Saldo a favor';
+    if(!(c.saldo > 0)) return 'Al día';
+    return (c.dias==null ? '' : c.dias+' días · ') + 'en plazo';
+  }
+  if(c.dias == null || !c.estado) return '';
+  if(c.estado==='amarillo'){
+    const f = DIAS_VENCE - c.dias;
+    return c.dias+' días · '+(f<=0 ? 'vence hoy' : 'vence en '+f+(f===1?' día':' días'));
+  }
+  if(c.estado==='naranja') return c.dias+' días · vencida hace '+(c.dias-DIAS_VENCE)+' d';
+  return c.dias+' días · muy atrasada';
+}
+
+function toggleFiltroDeuda(e){ filtroDeuda = (filtroDeuda===e) ? null : e; renderListaClientes(); }
+
+function renderAvisoDeuda(){
+  const cont = document.getElementById('avisoDeuda');
+  const cuenta = {amarillo:0, naranja:0, rojo:0};
+  clientes.forEach(c=>{ if(c.estado in cuenta) cuenta[c.estado]++; });
+  if(!cuenta.amarillo && !cuenta.naranja && !cuenta.rojo){ cont.innerHTML=''; return; }
+  const chip = (e, titulo)=> cuenta[e] ? `<div class="chip ${e} ${filtroDeuda===e?'sel':''}" onclick="toggleFiltroDeuda('${e}')"><b>${cuenta[e]}</b>${titulo}</div>` : '';
+  cont.innerHTML = chip('amarillo','Por vencer (27-30 días)') + chip('naranja','Vencidos (31-44)') + chip('rojo','Más de 45 días');
+}
+
 async function cargarClientes(){
   const {data: listaClientes, error: e1} = await sb.from('clientes').select('id,nombre').order('nombre');
   if(e1){ console.error(e1); return; }
 
-  const {data: movs, error: e2} = await sb.from('movimientos').select('cliente_id,fecha,created_at,saldo').order('fecha',{ascending:true}).order('created_at',{ascending:true});
+  const {data: movs, error: e2} = await sb.from('movimientos').select('cliente_id,fecha,created_at,saldo,venta,deposito,cheque,echeq,pago').order('fecha',{ascending:true}).order('created_at',{ascending:true});
   if(e2){ console.error(e2); return; }
 
   // último saldo por cliente
@@ -813,6 +896,7 @@ async function cargarClientes(){
   clientes = (listaClientes||[]).map(c=>({
     id:c.id, nombre:c.nombre, saldo: ultimoSaldo[c.id] ?? 0
   }));
+  calcularAntiguedadDeuda(movs||[]);
 
   renderListaClientes();
 }
@@ -824,16 +908,18 @@ function renderListaClientes(){
   let total = 0;
   clientes
     .filter(c=>c.nombre.toLowerCase().includes(filtro))
+    .filter(c=>!filtroDeuda || c.estado===filtroDeuda)
     .sort((a,b)=>a.nombre.localeCompare(b.nombre))
     .forEach(c=>{
       total += Number(c.saldo)||0;
       const div = document.createElement('div');
-      div.className = 'clienteItem';
+      div.className = 'clienteItem ' + (c.estado||'');
       const claseSaldo = c.saldo > 0 ? 'deudor' : (c.saldo < 0 ? 'favor' : '');
-      div.innerHTML = `<span class="nombre">${c.nombre}</span><span class="saldo ${claseSaldo}">${formatoMoneda(c.saldo)}</span>`;
+      div.innerHTML = `<span class="nombre">${c.nombre}${c.estado?`<br><span class="bdg ${c.estado}">${textoDeuda(c)}</span>`:''}</span><span class="saldo ${claseSaldo}">${formatoMoneda(c.saldo)}</span>`;
       div.onclick = () => abrirCliente(c.id);
       cont.appendChild(div);
     });
+  renderAvisoDeuda();
   document.getElementById('totalGeneral').textContent = "Total: " + formatoMoneda(total);
 }
 
