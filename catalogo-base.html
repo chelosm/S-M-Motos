@@ -701,6 +701,13 @@
   #btn-salir { background:#d93025 !important; color:#fff !important; font-weight:800 !important; }
   #btn-salir:hover { background:#b3261e !important; }
   #btn-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--amarillo) !important; }
+  #btn-mi-clave { background:#242836 !important; color:#fff !important; border:1.5px solid var(--amarillo) !important; display:none; }
+  .pc-ed { background:#2a2f42; color:var(--amarillo-chillon); border:1px solid var(--amarillo) !important; }
+  #fondo-editcli { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:6650; }
+  #fondo-editcli.abierto { display:block; }
+  #modal-editar-cli { display:none; position:fixed; top:0; left:50%; transform:translateX(-50%); width:min(100%,460px); max-height:100vh; overflow-y:auto; background:var(--asfalto); z-index:6700; padding:18px 14px 28px; border-bottom:3px solid var(--verde-stock); border-radius:0 0 14px 14px; }
+  #modal-editar-cli.abierto { display:block; }
+  #ec-msg { font-size:0.88rem; text-align:center; margin-top:12px; min-height:1.2em; color:var(--rojo-sinstock); }
   #btn-panel-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--verde-stock) !important; display:none; }
   #badge-pend { background:var(--naranja); color:#1a1a1a; border-radius:20px; padding:1px 7px; font-size:0.72rem; font-weight:800; margin-left:4px; }
   #fondo-clientes, #fondo-panelcli { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:6500; }
@@ -761,7 +768,7 @@
   </div>
   <div class="cl-caja" id="cl-form-ingresar">
     <label for="cl-dni">DNI o CUIT (solo números)</label>
-    <input type="text" id="cl-dni" inputmode="numeric" autocomplete="username" maxlength="13" onkeydown="if(event.key==='Enter')clientesIngresar()">
+    <input type="text" id="cl-dni" inputmode="numeric" autocomplete="username" maxlength="13" oninput="formatearDniInput(this)" onkeydown="if(event.key==='Enter')clientesIngresar()">
     <label for="cl-pass">Contraseña</label>
     <div class="cl-pw"><input type="password" id="cl-pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')clientesIngresar()"><button type="button" class="cl-ojo" onclick="verClave('cl-pass', this)" aria-label="Mostrar contraseña">👁️</button></div>
     <button class="cl-btn" id="cl-btn-ingresar" onclick="clientesIngresar()">Ingresar</button>
@@ -769,7 +776,7 @@
   </div>
   <div class="cl-caja" id="cl-form-registro" style="display:none;">
     <label for="cl-r-dni">DNI o CUIT (solo números)</label>
-    <input type="text" id="cl-r-dni" inputmode="numeric" autocomplete="off" maxlength="13">
+    <input type="text" id="cl-r-dni" inputmode="numeric" autocomplete="off" maxlength="13" oninput="formatearDniInput(this)">
     <label for="cl-r-nombre">Nombre y apellido, o nombre del negocio</label>
     <input type="text" id="cl-r-nombre" autocomplete="name" maxlength="80">
     <label for="cl-r-tel">Teléfono / WhatsApp</label>
@@ -788,6 +795,15 @@
     </div>
     <button class="cl-btn" id="cl-btn-registro" onclick="clientesRegistrar()">Solicitar acceso</button>
   </div>
+  <div class="cl-caja" id="cl-form-clave" style="display:none;">
+    <label for="cl-c-pass1">Nueva contraseña</label>
+    <div class="cl-pw"><input type="password" id="cl-c-pass1" autocomplete="new-password"><button type="button" class="cl-ojo" onclick="verClave('cl-c-pass1', this)" aria-label="Mostrar contraseña">👁️</button></div>
+    <div class="cl-ayuda">Mínimo 8 caracteres. Anotala: es solo tuya.</div>
+    <label for="cl-c-pass2">Repetí la nueva contraseña</label>
+    <div class="cl-pw"><input type="password" id="cl-c-pass2" autocomplete="new-password" onkeydown="if(event.key==='Enter')clienteCambiarClave()"><button type="button" class="cl-ojo" onclick="verClave('cl-c-pass2', this)" aria-label="Mostrar contraseña">👁️</button></div>
+    <button class="cl-btn" id="cl-btn-clave" onclick="clienteCambiarClave()">Guardar contraseña</button>
+    <div class="cl-mini" id="cl-c-salir" style="display:none;"><a href="#" onclick="salirClaveForzada();return false;">Salir sin cambiarla</a></div>
+  </div>
   <div id="cl-ok" style="display:none;">
     <div style="font-size:2.2rem;">✅</div>
     <h3>¡Solicitud enviada!</h3>
@@ -795,6 +811,33 @@
     <button class="cl-btn" onclick="cerrarModalClientes()">Entendido</button>
   </div>
   <div id="cl-msg"></div>
+</div>
+
+<!-- ===== Administrador: modificar datos de un cliente / restaurar contraseña ===== -->
+<div id="fondo-editcli" onclick="cerrarEditarCliente()"></div>
+<div id="modal-editar-cli" role="dialog" aria-label="Modificar cliente">
+  <button class="cl-x" onclick="cerrarEditarCliente()" aria-label="Cerrar">✕</button>
+  <div class="cl-titulo" id="ec-titulo">Modificar cliente</div>
+  <div class="cl-caja">
+    <label for="ec-dni">DNI o CUIT (solo números)</label>
+    <input type="text" id="ec-dni" inputmode="numeric" maxlength="13" oninput="formatearDniInput(this)">
+    <div class="cl-ayuda">Es el usuario con el que entra. Si lo cambiás, tiene que entrar con el número nuevo.</div>
+    <label for="ec-nombre">Nombre o negocio</label>
+    <input type="text" id="ec-nombre" maxlength="80">
+    <label for="ec-tel">Teléfono / WhatsApp</label>
+    <input type="tel" id="ec-tel" inputmode="tel" maxlength="20">
+    <label for="ec-dir">Dirección</label>
+    <input type="text" id="ec-dir" maxlength="100">
+    <label for="ec-loc">Localidad</label>
+    <input type="text" id="ec-loc" maxlength="60">
+    <button class="cl-btn" id="ec-btn-guardar" onclick="guardarEditarCliente()">Guardar cambios</button>
+  </div>
+  <div class="cl-caja" style="margin-top:12px;">
+    <b>Contraseña</b>
+    <div class="cl-ayuda">Si el cliente la perdió: se le restaura a <b>00000000</b> y, al entrar, la web le pide elegir una nueva.</div>
+    <button class="cl-btn" id="ec-btn-clave" style="background:#4a2a2a; color:var(--rojo-sinstock); border:1px solid var(--rojo-sinstock);" onclick="restaurarClaveCliente()">🔑 Restaurar contraseña</button>
+  </div>
+  <div id="ec-msg"></div>
 </div>
 
 <!-- ===== Panel del administrador: clientes de la web ===== -->
@@ -846,6 +889,7 @@
     <button onclick="iniciarSesion()" id="btn-ingresar">Ingresar</button>
     <button onclick="abrirModalClientes('ingresar')" id="btn-clientes">👤 Ingreso clientes</button>
     <button onclick="abrirPanelClientes()" id="btn-panel-clientes">👥 Clientes web<span id="badge-pend"></span></button>
+    <button onclick="abrirCambioClave(false)" id="btn-mi-clave">🔑 Mi contraseña</button>
     <button onclick="cerrarSesion()" id="btn-salir" style="display:none; background:var(--metal-claro); color:var(--texto);">Salir</button>
     <span id="estado-login">Sin sesión — precios ocultos</span>
 
@@ -1249,6 +1293,7 @@
   let logueado = false;
   let esAdmin = false;
   let esComercio = false;   // sesión del comercio minorista (stock y planilla propios)
+  let claveForzada = false, debeCambiarClave = false;
   let esCliente = false;    // cliente de la web aprobado (ingresó con su DNI/CUIT)
   let datosCliente = null;
   const EMAIL_COMERCIO = "comercio@smmotos.com"; // usuario de la sesión del comercio (se crea en Supabase)
@@ -1672,6 +1717,16 @@
   const emailCliente = dni => soloNum(dni) + DOMINIO_CLIENTES;
   const normCli = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const dniOk = d => d.length >= 7 && d.length <= 11;
+  // DNI (hasta 8 números): solo números, sin puntos. CUIT (9 a 11 números): se le ponen los guiones 20-12345678-9
+  function formatoDniCuit(t) {
+    const d = soloNum(t).slice(0, 11);
+    if (d.length <= 8) return d;
+    return d.slice(0, 2) + "-" + d.slice(2, 10) + (d.length > 10 ? "-" + d.slice(10) : "");
+  }
+  function formatearDniInput(el) {
+    const v = formatoDniCuit(el.value);
+    if (el.value !== v) el.value = v;
+  }
 
   function msgCli(texto, tipo) {
     const el = document.getElementById("cl-msg");
@@ -1685,9 +1740,10 @@
     cambiarTabClientes(tab || "ingresar");
   }
   function cerrarModalClientes() {
+    if (claveForzada) return;   // con clave temporal no se puede cerrar sin elegir una nueva
     document.getElementById("fondo-clientes").classList.remove("abierto");
     document.getElementById("modal-clientes").classList.remove("abierto");
-    ["cl-pass", "cl-r-pass1", "cl-r-pass2"].forEach(id => { const e = document.getElementById(id); if (e) { e.value = ""; e.type = "password"; } });
+    ["cl-pass", "cl-r-pass1", "cl-r-pass2", "cl-c-pass1", "cl-c-pass2"].forEach(id => { const e = document.getElementById(id); if (e) { e.value = ""; e.type = "password"; } });
     document.querySelectorAll(".cl-ojo").forEach(b => { b.textContent = "👁️"; b.setAttribute("aria-label", "Mostrar contraseña"); });
   }
   // El ojito: muestra u oculta lo que se escribe en la contraseña
@@ -1699,6 +1755,60 @@
     btn.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
     i.focus();
   }
+  // Cambio de contraseña del cliente. forzado = entró con la clave temporal 00000000
+  function abrirCambioClave(forzado) {
+    if (!forzado && !esCliente) return;
+    abrirModalClientes("ingresar");
+    claveForzada = !!forzado;
+    document.getElementById("cl-tabs").style.display = "none";
+    document.getElementById("cl-form-ingresar").style.display = "none";
+    document.getElementById("cl-form-clave").style.display = "";
+    document.getElementById("cl-c-salir").style.display = forzado ? "" : "none";
+    document.querySelector("#modal-clientes .cl-x").style.display = forzado ? "none" : "";
+    document.getElementById("cl-titulo").textContent = forzado ? "Elegí tu contraseña" : "Cambiar mi contraseña";
+    document.getElementById("cl-sub").textContent = forzado
+      ? "Entraste con una contraseña temporal. Elegí una nueva para continuar."
+      : "Elegí una contraseña nueva. Vas a usarla la próxima vez que entres.";
+    msgCli("", "");
+  }
+  async function salirClaveForzada() {
+    claveForzada = false;
+    document.querySelector("#modal-clientes .cl-x").style.display = "";
+    try { await db.auth.signOut(); } catch (e) {}
+    try { localStorage.removeItem("sesionSMMotos"); } catch (e) {}
+    cerrarModalClientes();
+    actualizarUI();
+  }
+  async function clienteCambiarClave() {
+    const p1 = document.getElementById("cl-c-pass1").value;
+    const p2 = document.getElementById("cl-c-pass2").value;
+    if (p1.length < 8) { msgCli("La contraseña tiene que tener al menos 8 caracteres.", "err"); return; }
+    if (p1 === "00000000") { msgCli("Esa es la clave temporal. Elegí otra.", "err"); return; }
+    if (p1 !== p2) { msgCli("Las dos contraseñas no coinciden.", "err"); return; }
+    const btn = document.getElementById("cl-btn-clave");
+    btn.disabled = true; msgCli("Guardando...", "");
+    try {
+      const r = await db.auth.updateUser({ password: p1 });
+      if (r.error) { msgCli("No se pudo cambiar: " + r.error.message, "err"); return; }
+      const eraForzado = claveForzada;
+      if (eraForzado) {
+        // la base marca la clave como definitiva; se vuelve a verificar para dejar la sesión abierta
+        const rc = await aplicarSesionCliente();
+        if (rc.estado !== "aprobado") { msgCli("Se guardó la contraseña, pero no pudimos abrir tu sesión. Ingresá de nuevo.", "err"); return; }
+        claveForzada = false;
+        document.querySelector("#modal-clientes .cl-x").style.display = "";
+        cerrarModalClientes();
+        actualizarUI();
+        try { renderTabla(); } catch (e) {}
+        avisoGrande("✅ Contraseña guardada. ¡Bienvenido!", true);
+      } else {
+        cerrarModalClientes();
+        avisoGrande("✅ Contraseña cambiada", true);
+      }
+    } catch (e) {
+      msgCli("No se pudo conectar. Revisá tu internet y probá de nuevo.", "err");
+    } finally { btn.disabled = false; }
+  }
   function cambiarTabClientes(t) {
     modoCompletar = false;
     document.getElementById("cl-tab-ingresar").classList.toggle("on", t === "ingresar");
@@ -1707,6 +1817,7 @@
     document.getElementById("cl-form-ingresar").style.display = t === "ingresar" ? "" : "none";
     document.getElementById("cl-form-registro").style.display = t === "registro" ? "" : "none";
     document.getElementById("cl-ok").style.display = "none";
+    document.getElementById("cl-form-clave").style.display = "none";
     document.getElementById("cl-r-claves").style.display = "";
     document.getElementById("cl-r-dni").readOnly = false;
     document.getElementById("cl-btn-registro").textContent = "Solicitar acceso";
@@ -1722,6 +1833,12 @@
     const { data, error } = await db.from("ClienteWeb").select("*").maybeSingle();
     if (error) return { estado: "error", error };
     if (!data) return { estado: "sinfila" };
+    if (data.estado === "aprobado" && data.clave_temporal) {
+      // entró con la clave temporal 00000000: no se lo deja ver nada hasta que elija una nueva
+      datosCliente = data;
+      try { localStorage.removeItem("sesionSMMotos"); } catch (e) {}
+      return { estado: "cambiar", data };
+    }
     if (data.estado === "aprobado") {
       esCliente = true; datosCliente = data; logueado = true;
       try { localStorage.setItem("sesionSMMotos", "true"); } catch (e) {}
@@ -1750,6 +1867,8 @@
         actualizarUI();
         try { renderTabla(); } catch (e) {}
         avisoGrande("✅ Bienvenido" + (rc.data.nombre ? ", " + rc.data.nombre : ""), true);
+      } else if (rc.estado === "cambiar") {
+        abrirCambioClave(true);
       } else if (rc.estado === "pendiente") {
         msgCli("Tu solicitud todavía está en revisión. Cuando la aprobemos vas a poder entrar.", "err");
       } else if (rc.estado === "bloqueado") {
@@ -1911,6 +2030,7 @@
       const botones =
         (c.estado !== "aprobado" ? '<button class="pc-ap" onclick="cambiarEstadoCliente(\'' + id + '\',\'aprobado\')">' + (c.estado === "bloqueado" ? "↩ Desbloquear" : "✔ Aprobar") + '</button>' : "") +
         (c.estado !== "bloqueado" ? '<button class="pc-bl" onclick="cambiarEstadoCliente(\'' + id + '\',\'bloqueado\')">✖ Bloquear</button>' : "") +
+        '<button class="pc-ed" onclick="abrirEditarCliente(\'' + id + '\')">✏️ Modificar</button>' +
         (wa ? '<a class="pc-wa" href="' + escCli(wa) + '" target="_blank" rel="noopener">💬</a>' : "");
       return '<div class="pc-card"><h4>' + iconoActividad(c) + ' ' + escCli(c.nombre) + nuevo + '</h4>' +
         '<div class="d">' + escCli(fmtDniCli(c.dni)) + (c.telefono ? ' · ' + escCli(c.telefono) : ' · sin teléfono') + '<br>' +
@@ -1932,6 +2052,85 @@
     renderPanelClientes();
     actualizarBadgePendientes();
     mostrarDebug(estado === "aprobado" ? "✅ Aprobado: " + c.nombre : "Bloqueado: " + c.nombre);
+  }
+  // Administrador: modificar datos de un cliente y restaurar su contraseña
+  let editandoUid = null;
+  function abrirEditarCliente(uid) {
+    const c = CLIENTES_WEB.find(x => x.user_id === uid);
+    if (!c) return;
+    editandoUid = uid;
+    document.getElementById("ec-titulo").textContent = "Modificar: " + c.nombre;
+    document.getElementById("ec-dni").value = formatoDniCuit(c.dni || "");
+    document.getElementById("ec-nombre").value = c.nombre || "";
+    document.getElementById("ec-tel").value = c.telefono || "";
+    document.getElementById("ec-dir").value = c.direccion || "";
+    document.getElementById("ec-loc").value = c.localidad || "";
+    document.getElementById("ec-msg").textContent = "";
+    document.getElementById("fondo-editcli").classList.add("abierto");
+    document.getElementById("modal-editar-cli").classList.add("abierto");
+  }
+  function cerrarEditarCliente() {
+    editandoUid = null;
+    document.getElementById("fondo-editcli").classList.remove("abierto");
+    document.getElementById("modal-editar-cli").classList.remove("abierto");
+  }
+  async function guardarEditarCliente() {
+    const c = CLIENTES_WEB.find(x => x.user_id === editandoUid);
+    if (!c) return;
+    const msg = t => { document.getElementById("ec-msg").textContent = t || ""; };
+    const dni = soloNum(document.getElementById("ec-dni").value);
+    const nombre = document.getElementById("ec-nombre").value.trim();
+    const telefono = soloNum(document.getElementById("ec-tel").value);
+    const direccion = document.getElementById("ec-dir").value.trim();
+    const localidad = document.getElementById("ec-loc").value.trim();
+    if (!dniOk(dni)) { msg("El DNI o CUIT tiene que ser solo números (7 a 11)."); return; }
+    if (nombre.length < 3) { msg("Escribí el nombre o el negocio."); return; }
+    if (telefono.length < 8) { msg("Escribí el teléfono con código de área."); return; }
+    if (direccion.length < 3) { msg("Escribí la dirección."); return; }
+    if (localidad.length < 2) { msg("Escribí la localidad."); return; }
+    const cambioDni = dni !== c.dni;
+    const hayCambios = cambioDni || nombre !== c.nombre || telefono !== (c.telefono || "") || direccion !== (c.direccion || "") || localidad !== (c.localidad || "");
+    if (!hayCambios) { msg("No cambiaste nada."); return; }
+    if (!confirm("¿Guardar los cambios de " + c.nombre + "?" + (cambioDni ? "\n\n⚠️ Cambia el DNI/CUIT: desde ahora tiene que entrar con el número nuevo (" + dni + ")." : ""))) return;
+    const btn = document.getElementById("ec-btn-guardar");
+    btn.disabled = true; msg("Guardando...");
+    try {
+      if (cambioDni) {
+        const r = await db.rpc("admin_editar_dni", { uid: c.user_id, nuevo: dni });
+        if (r.error) { msg("No se pudo cambiar el DNI: " + r.error.message); return; }
+        c.dni = dni;
+      }
+      const cambios = { nombre, telefono, direccion, localidad };
+      const { error } = await db.from("ClienteWeb").update(cambios).eq("user_id", c.user_id);
+      if (error) { msg("No se pudo guardar: " + error.message); return; }
+      Object.assign(c, cambios);
+      renderPanelClientes();
+      cerrarEditarCliente();
+      mostrarDebug("✅ Datos guardados: " + c.nombre);
+    } catch (e) {
+      msg("No se pudo conectar. Probá de nuevo.");
+    } finally { btn.disabled = false; }
+  }
+  async function restaurarClaveCliente() {
+    const c = CLIENTES_WEB.find(x => x.user_id === editandoUid);
+    if (!c) return;
+    const msg = t => { document.getElementById("ec-msg").textContent = t || ""; };
+    if (!confirm("¿Restaurar la contraseña de " + c.nombre + "?\n\nLe queda 00000000 y, al entrar, la web le pide elegir una nueva.")) return;
+    const btn = document.getElementById("ec-btn-clave");
+    btn.disabled = true; msg("Restaurando...");
+    try {
+      const r = await db.rpc("admin_restaurar_clave", { uid: c.user_id });
+      if (r.error) { msg("No se pudo restaurar: " + r.error.message); return; }
+      c.clave_temporal = true;
+      msg("");
+      mostrarDebug("🔑 Contraseña restaurada: " + c.nombre);
+      const wa = waLinkCli(c.telefono, "Hola " + c.nombre + ", te restauramos la contraseña del catálogo de S-M Motos. Entrá con tu DNI y la clave 00000000. La web te va a pedir que elijas una nueva.");
+      cerrarEditarCliente();
+      if (wa && confirm("✅ Contraseña restaurada a 00000000.\n¿Abrir WhatsApp para avisarle a " + c.nombre + "?")) window.open(wa, "_blank");
+      else if (!wa) alert("✅ Contraseña restaurada a 00000000. No tiene teléfono cargado: avisale vos.");
+    } catch (e) {
+      msg("No se pudo conectar. Probá de nuevo.");
+    } finally { btn.disabled = false; }
   }
   function exportarClientesExcel() {
     if (typeof XLSX === "undefined") { alert("No se pudo generar el Excel (falta cargar la librería). Probá de nuevo."); return; }
@@ -2041,6 +2240,7 @@
       btnSalir.style.display = "inline-block";
       btnAdmin.style.display = (esAdmin || esComercio) ? "block" : "none";
       document.getElementById("btn-clientes").style.display = "none";
+      document.getElementById("btn-mi-clave").style.display = esCliente ? "inline-block" : "none";
       document.getElementById("btn-panel-clientes").style.display = esAdmin ? "inline-block" : "none";
     } else {
       estado.textContent = "Sin sesión — precios ocultos";
@@ -2054,6 +2254,7 @@
       btnSalir.style.display = "none";
       btnAdmin.style.display = "none";
       document.getElementById("btn-clientes").style.display = "";
+      document.getElementById("btn-mi-clave").style.display = "none";
       document.getElementById("btn-panel-clientes").style.display = "none";
     }
   }
@@ -2076,11 +2277,13 @@
       // Cliente de la web: solo entra si el administrador lo aprobó
       const rc = await aplicarSesionCliente();
       if (rc.estado === "sinfila") { try { await db.auth.signOut(); } catch (e) {} }
-      if (!esCliente && rc.estado !== "bloqueado" && localStorage.getItem("sesionSMMotos") === "true") logueado = true;
+      if (rc.estado === "cambiar") debeCambiarClave = true;
+      else if (!esCliente && rc.estado !== "bloqueado" && localStorage.getItem("sesionSMMotos") === "true") logueado = true;
     } else if (localStorage.getItem("sesionSMMotos") === "true") {
       logueado = true;
     }
     actualizarUI();
+    if (debeCambiarClave) { debeCambiarClave = false; abrirCambioClave(true); }
     if (esAdmin) actualizarBadgePendientes();
     cargarConfigGuardada();
     await actualizarDolarAuto(); // máx. 4 s; así los precios salen ya con el dólar de hoy
