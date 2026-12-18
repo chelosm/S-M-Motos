@@ -2645,6 +2645,7 @@ function bqParecidos(lista, textoDe, qp, max){
           <button class="btn-agregar" style="flex:1; background:var(--amarillo-chillon); color:#1a1a1a;" onclick="agregarAPresupuesto('${p.id.replace(/'/g,"\\'")}'); cerrarDetalle();">🧾 Pedido</button>
           <button class="btn-agregar" style="flex:1; background:var(--naranja); color:#1a1a1a;" onclick="agregarVentaDia('${p.id.replace(/'/g,"\\'")}'); cerrarDetalle();">📋 Venta</button>
         </div>
+        ${(esAdmin || esComercio) ? `<button class="btn-agregar" style="width:100%; margin-top:10px; background:var(--metal-claro); color:var(--amarillo-chillon); border:1px solid var(--amarillo);" onclick="editarProductoDesdeFicha('${p.id.replace(/'/g,"\\'")}')">✏️ Modificar este producto</button>` : ""}
         <div id="detalle-foto" style="text-align:center; margin-top:12px;"></div>
       ` : ""}
     `;
@@ -2776,8 +2777,40 @@ function bqParecidos(lista, textoDe, qp, max){
       estado.textContent = "Escribí un código para buscar.";
       return;
     }
-    const p = PRODUCTOS.find(pr => (pr.codigo || "").toLowerCase() === codigo.toLowerCase());
+    const iguales = PRODUCTOS.filter(pr => (pr.codigo || "").toLowerCase() === codigo.toLowerCase());
+    if (iguales.length > 1) {
+      estado.textContent = "⚠️ Hay " + iguales.length + " productos con el código " + codigo + ". Cerrá esta ventana, buscalo en la lista, tocá el que querés y usá «✏️ Modificar este producto».";
+      return;
+    }
+    const p = iguales[0];
     if (p) {
+      cargarProductoEnEditor(p);
+    } else {
+      productoEditandoId = null; productoEditandoPropio = false;
+      document.getElementById("editor-codigo").value = codigo;
+      document.getElementById("editor-proveedor").value = "";
+      document.getElementById("editor-descripcion").value = "";
+      document.getElementById("editor-categoria").value = "";
+      document.getElementById("editor-precio-usd").value = "";
+      document.getElementById("editor-margen-pct").value = "";
+      document.getElementById("editor-btn-eliminar").style.display = "none";
+      estado.textContent = "🆕 No existe ese código — se va a crear como producto nuevo.";
+    }
+  }
+
+  // Abre el editor ya cargado con un producto puntual (se usa desde la ficha del producto)
+  function editarProductoDesdeFicha(id) {
+    const p = PRODUCTOS.find(pr => pr.id === id);
+    if (!p) return;
+    cerrarDetalle();
+    abrirEditorProducto();
+    document.getElementById("editor-buscar-codigo").value = p.codigo || "";
+    cargarProductoEnEditor(p);
+  }
+
+  function cargarProductoEnEditor(p) {
+    const estado = document.getElementById("editor-estado");
+    {
       productoEditandoId = p.id;
       productoEditandoPropio = !!p.propio;
       const stEd = document.getElementById("editor-stock-comercio"); if (stEd) stEd.value = (p.stock_comercio != null ? p.stock_comercio : "");
@@ -2791,16 +2824,6 @@ function bqParecidos(lista, textoDe, qp, max){
       estado.textContent = esComercio && !p.propio
         ? "✏️ Editando " + p.codigo + " solo para el comercio. La lista mayorista no cambia."
         : "✏️ Editando producto existente (" + p.codigo + "). Guardá para actualizarlo.";
-    } else {
-      productoEditandoId = null; productoEditandoPropio = false;
-      document.getElementById("editor-codigo").value = codigo;
-      document.getElementById("editor-proveedor").value = "";
-      document.getElementById("editor-descripcion").value = "";
-      document.getElementById("editor-categoria").value = "";
-      document.getElementById("editor-precio-usd").value = "";
-      document.getElementById("editor-margen-pct").value = "";
-      document.getElementById("editor-btn-eliminar").style.display = "none";
-      estado.textContent = "🆕 No existe ese código — se va a crear como producto nuevo.";
     }
   }
 
@@ -2838,11 +2861,14 @@ function bqParecidos(lista, textoDe, qp, max){
     }
 
     estado.textContent = "Guardando...";
+    let opcionesTienda = null;
     try {
       if (esComercio) {
         // El comercio nunca escribe en la lista mayorista: sus cambios van a su tabla propia.
         await guardarEnComercio({ codigo, proveedor, descripcion, categoria, precio_usd, margen_pct, stockCom });
       } else if (productoEditandoId) {
+        const p0 = PRODUCTOS.find(pr => pr.id === productoEditandoId);
+        opcionesTienda = { descAnterior: p0 ? p0.descripcion : "", hayRepetidos: PRODUCTOS.some(pr => pr.id !== productoEditandoId && (pr.codigo || "").toLowerCase() === codigo.toLowerCase()) };
         const cambios = { codigo, proveedor, descripcion, categoria, precio_usd, margen_pct };
         const { error } = await db.from("Producto").update(cambios).eq("id", productoEditandoId);
         if (error) throw error;
@@ -2861,7 +2887,7 @@ function bqParecidos(lista, textoDe, qp, max){
 
       // Siempre se refleja también en la tienda (con foto si la cargaste, o
       // como texto por ahora si no, hasta que le agregues una foto después).
-      await crearEnTienda(codigo, descripcion, categoria, precio_usd, estado);
+      await crearEnTienda(codigo, descripcion, categoria, precio_usd, estado, opcionesTienda);
 
       mostrarDebug("Producto guardado correctamente.");
       cerrarEditorProducto();
@@ -2890,7 +2916,7 @@ function bqParecidos(lista, textoDe, qp, max){
     }
   }
 
-  async function crearEnTienda(codigo, descripcion, categoria, precio_usd, estado) {
+  async function crearEnTienda(codigo, descripcion, categoria, precio_usd, estado, opciones) {
     const rubroEscrito = document.getElementById("editor-tienda-rubro").value.trim();
     const rubro = rubroEscrito || categoria || "";
     const fotoInput = document.getElementById("editor-tienda-foto");
@@ -2912,7 +2938,21 @@ function bqParecidos(lista, textoDe, qp, max){
     const precio = Math.round(costoConIva);
 
     // Si ya existe en la tienda con ese código, lo actualizamos en vez de duplicarlo.
-    const { data: existentes } = await db.from("DistribuidoraTienda").select("id, foto_url").eq("codigo", codigo).limit(1);
+    // Si hay varios productos con el mismo código (por ejemplo, un puño en varios colores) solo se toca
+    // el de la tienda que tenga la descripción anterior de ESTE producto; si no está, no se toca nada.
+    const repetido = !!(opciones && opciones.hayRepetidos);
+    const normT = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+    let consulta = db.from("DistribuidoraTienda").select("id, foto_url, nombre").eq("codigo", codigo);
+    const { data: existentesTodos } = await (repetido ? consulta.limit(100) : consulta.limit(1));
+    let existentes = existentesTodos;
+    if (repetido) {
+      const m = (existentesTodos || []).find(e => normT(e.nombre) === normT(opciones.descAnterior));
+      existentes = m ? [m] : [];
+      if (!m) {
+        estado.textContent = "Se guardó en el catálogo. Como hay varios productos con ese código, no se tocó la tienda: revisalo ahí si hace falta.";
+        return;
+      }
+    }
     if (existentes && existentes.length > 0) {
       const cambios = { nombre: descripcion, rubro, precio };
       if (foto_url) cambios.foto_url = foto_url; // si no subiste una foto nueva, dejamos la que ya tenía
