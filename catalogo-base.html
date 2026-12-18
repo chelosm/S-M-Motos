@@ -2669,7 +2669,10 @@ function bqParecidos(lista, textoDe, qp, max){
     caja.dataset.prod = String(p.id);
     if (clave in CACHE_FOTOS) { pintar(CACHE_FOTOS[clave]); return; }
     try {
-      const { data, error } = await db.from("DistribuidoraTienda").select("codigo, foto_url, activo").in("codigo", [...new Set([p.codigo, String(p.codigo).trim(), clave, String(p.codigo).replace(/[\s]/g, ""), String(p.codigo).replace(/[\s\-]/g, "-")])]).limit(20);
+      // Busca el código tolerando guiones, espacios, puntos y mayúsculas distintos (GM-0135 = GM0135 = gm 0135)
+      const solo = clave.replace(/[^A-Z0-9]/g, "");
+      const patron = solo.split("").join("%");
+      const { data, error } = await db.from("DistribuidoraTienda").select("codigo, foto_url, activo").ilike("codigo", "%" + patron + "%").limit(300);
       if (error) throw error;
       const fila = (data || []).find(r => r.foto_url && r.activo !== false && normFoto(r.codigo) === clave);
       CACHE_FOTOS[clave] = fila ? fila.foto_url : "";
