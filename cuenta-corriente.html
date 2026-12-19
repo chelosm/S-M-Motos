@@ -116,6 +116,10 @@
   .bdg.amarillo{background:#fff3b0;color:#7a5d00;}
   .bdg.naranja{background:#ffd9a8;color:#8a4600;}
   .bdg.rojo{background:#f7c6c0;color:#8e1b10;}
+  .factItem{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--gris-borde);cursor:pointer;}
+  .factItem .th{width:56px;height:56px;border-radius:8px;background:var(--gris-claro);display:flex;align-items:center;justify-content:center;font-size:1.6rem;overflow:hidden;flex:none;}
+  .factItem .th img{width:100%;height:100%;object-fit:cover;}
+  .factItem small{display:block;color:#666;font-size:.78rem;}
   .vencLine{display:block;font-size:.76rem;font-weight:600;color:#555;margin-top:3px;}
   .vencLine b.v{color:#c0392b;}
   .bdg.verde{background:#d4f0dc;color:#1e6b34;}
@@ -263,6 +267,9 @@
         <input type="text" inputmode="decimal" class="input-monto" id="mPago" placeholder="$0" value="$0">
         <label>Observaciones</label>
         <input type="text" id="mObs" placeholder="(opcional)">
+        <label>📎 Factura (fotos, PDF o Excel; podés elegir varias páginas) — opcional</label>
+        <input type="file" id="mArchivo" accept="image/*,.pdf,.xls,.xlsx,.csv" multiple>
+        <input type="file" id="archivoExistente" class="hidden" accept="image/*,.pdf,.xls,.xlsx,.csv" multiple onchange="subirAMovimientoExistente(event)">
         <button class="btn" style="width:100%;margin-top:14px;" onclick="guardarMovimiento()">Guardar movimiento</button>
         <div id="msgMovimiento" class="msg"></div>
       </div>
@@ -273,12 +280,16 @@
         <table>
           <thead>
             <tr>
-              <th>Fecha</th><th>Venta</th><th>Dep.</th><th>Cheque</th><th>Echeq</th><th>Pago</th><th>Saldo</th><th>Obs.</th><th></th>
+              <th>Fecha</th><th>Venta</th><th>Dep.</th><th>Cheque</th><th>Echeq</th><th>Pago</th><th>Saldo</th><th>Obs.</th><th>📎</th><th></th>
             </tr>
           </thead>
           <tbody id="tablaHistorial"></tbody>
         </table>
         </div>
+      </div>
+      <div class="card" id="cardFacturas">
+        <h3 style="margin-top:0;">📎 Facturas de este cliente</h3>
+        <div id="listaFacturas"></div>
       </div>
     </div>
     </div>
@@ -998,14 +1009,115 @@ function renderHistorial(){
       <td>${formatoMoneda(m.pago)}</td>
       <td>${formatoMoneda(m.saldo)}</td>
       <td class="obs">${m.observaciones||''}</td>
+      <td>${(m.archivos||[]).length
+        ? `<button class="miniBtn" title="Ver factura" onclick="event.stopPropagation(); verFacturas('${m.id}')">📎${m.archivos.length>1?m.archivos.length:''}</button>`
+        : `<button class="miniBtn" style="opacity:.45" title="Adjuntar factura" onclick="event.stopPropagation(); adjuntarAMovimiento('${m.id}')">➕</button>`}</td>
       <td><button class="miniBtn del" onclick="event.stopPropagation(); borrarMovimiento('${m.id}')">🗑</button></td>
     `;
     tr.onclick = () => abrirEdicionCliente(m.id);
     tbody.appendChild(tr);
   });
+  renderFacturasCliente();
+}
+
+function renderFacturasCliente(){
+  const cont = document.getElementById('listaFacturas'); if(!cont) return;
+  const conArchivo = movimientosCliente.filter(m=>(m.archivos||[]).length);
+  if(!conArchivo.length){ cont.innerHTML = '<div style="color:#666;font-size:.88rem;">Todavía no hay facturas adjuntas. Al cargar una venta podés sumar las fotos, PDF o Excel.</div>'; return; }
+  cont.innerHTML = conArchivo.map(m=>{
+    const f = new Date(m.fecha+'T00:00:00').toLocaleDateString('es-AR');
+    const titulo = `Factura del ${f}` + (Number(m.venta)>0 ? ' · Venta '+formatoMoneda(m.venta) : '');
+    const items = m.archivos.map((a,i)=>{
+      const nombre = String(a.nombre||'Factura').replace(/</g,'&lt;');
+      const esImg = /\.(jpe?g|png|gif|webp|heic)$/i.test(a.nombre||'');
+      const icono = esImg ? `<img src="${urlArchivo(a)}" loading="lazy" alt="">` : (/\.xlsx?$|\.csv$/i.test(a.nombre||'') ? '📊' : '📄');
+      return `<div class="factItem" onclick="window.open(urlArchivo(movimientosCliente.find(x=>x.id==='${m.id}').archivos[${i}]),'_blank')"><div class="th">${icono}</div><div><b>${nombre}</b><small>Página/archivo ${i+1} de ${m.archivos.length}</small></div></div>`;
+    }).join('');
+    return `<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:.9rem;"><span>${titulo}</span><button class="miniBtn" onclick="adjuntarAMovimiento('${m.id}')">➕ agregar</button></div>${items}</div>`;
+  }).join('');
 }
 
 /* ---------- GUARDAR MOVIMIENTO ---------- */
+
+/* ---------- FACTURAS ADJUNTAS (fotos, PDF, Excel) ---------- */
+function achicarImagen(file){
+  return new Promise((resolve)=>{
+    if(!file.type.startsWith('image/')) return resolve(file);
+    const img = new Image();
+    img.onload = ()=>{
+      const MAX = 1800;
+      const k = Math.min(1, MAX/Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      c.toBlob(b=> resolve(b || file), 'image/jpeg', 0.75);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = ()=> resolve(file);
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function subirFactura(file, clienteId){
+  if(file.size > 15*1024*1024) throw new Error('"'+file.name+'" pesa más de 15 MB');
+  const esImg = file.type.startsWith('image/');
+  const blob = await achicarImagen(file);
+  let nombre = file.name || 'factura';
+  if(esImg) nombre = nombre.replace(/\.[^.]+$/,'') + '.jpg';
+  const seguro = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]/g,'_');
+  const path = clienteId + '/' + Date.now() + '_' + Math.random().toString(36).slice(2,6) + '_' + seguro;
+  const {error} = await sb.storage.from('facturas').upload(path, blob, {
+    contentType: esImg ? 'image/jpeg' : (file.type || 'application/octet-stream'), upsert:false
+  });
+  if(error) throw new Error(error.message);
+  return {path, nombre};
+}
+
+async function subirVarias(files, clienteId){
+  const subidos = [];
+  try{
+    for(const f of files) subidos.push(await subirFactura(f, clienteId));
+  }catch(e){
+    if(subidos.length){ try{ await sb.storage.from('facturas').remove(subidos.map(x=>x.path)); }catch(_){} }
+    throw e;
+  }
+  return subidos;
+}
+
+function urlArchivo(a){ return sb.storage.from('facturas').getPublicUrl(a.path).data.publicUrl; }
+
+function verFacturas(id){
+  const m = movimientosCliente.find(x=>x.id===id);
+  if(!m || !(m.archivos||[]).length) return;
+  if(m.archivos.length === 1){ window.open(urlArchivo(m.archivos[0]), '_blank'); return; }
+  const card = document.getElementById('cardFacturas');
+  card.scrollIntoView({behavior:'smooth', block:'start'});
+  card.style.outline = '3px solid var(--amarillo)';
+  setTimeout(()=>{ card.style.outline=''; }, 1500);
+}
+
+let movimientoParaAdjuntar = null;
+function adjuntarAMovimiento(id){
+  movimientoParaAdjuntar = id;
+  const inp = document.getElementById('archivoExistente');
+  inp.value = ''; inp.click();
+}
+async function subirAMovimientoExistente(ev){
+  const files = Array.from(ev.target.files);
+  if(!files.length || !movimientoParaAdjuntar) return;
+  try{
+    const m = movimientosCliente.find(x=>x.id===movimientoParaAdjuntar);
+    const nuevos = await subirVarias(files, clienteActualId);
+    const todos = ((m && m.archivos) || []).concat(nuevos);
+    const {error} = await sb.from('movimientos').update({archivos: todos}).eq('id', movimientoParaAdjuntar);
+    if(error) throw new Error(error.message);
+    await cargarMovimientosCliente(clienteActualId);
+  }catch(e){
+    alert('No se pudo adjuntar la factura: ' + (e.message||e));
+  }
+  movimientoParaAdjuntar = null;
+}
+
 async function guardarMovimiento(){
   const msg = document.getElementById('msgMovimiento');
   if(!clienteActualId){ return; }
@@ -1022,11 +1134,23 @@ async function guardarMovimiento(){
   const saldoAnterior = movimientosCliente.length ? movimientosCliente[0].saldo : 0;
   const saldoNuevo = saldoAnterior + venta - (deposito + cheque + echeq + pago);
 
-  const {error} = await sb.from('movimientos').insert({
+  const registro = {
     cliente_id: clienteActualId, fecha, venta, deposito, cheque, echeq, pago,
     observaciones, saldo: saldoNuevo
-  });
+  };
+  const archivos = Array.from(document.getElementById('mArchivo').files);
+  if(archivos.length){
+    msg.textContent = "Subiendo factura..."; msg.className = "msg";
+    try{
+      registro.archivos = await subirVarias(archivos, clienteActualId);
+    }catch(e){
+      msg.textContent = "No se pudo subir la factura: " + (e.message||e) + ". El movimiento NO se guardó.";
+      msg.className = "msg err"; return;
+    }
+  }
+  const {error} = await sb.from('movimientos').insert(registro);
   if(error){ msg.textContent = "Error: " + error.message; msg.className="msg err"; return; }
+  document.getElementById('mArchivo').value = '';
 
   msg.textContent = "Movimiento guardado"; msg.className = "msg ok";
   ['mVenta','mDeposito','mCheque','mEcheq','mPago'].forEach(id=>resetInputMonto(id));
@@ -1041,7 +1165,9 @@ async function guardarMovimiento(){
 /* ---------- BORRAR MOVIMIENTO (y recalcular saldos posteriores) ---------- */
 async function borrarMovimiento(id){
   if(!confirm('¿Borrar este movimiento? Los saldos posteriores del cliente se recalculan automáticamente.')) return;
+  const mov = movimientosCliente.find(x=>x.id===id);
   const {error} = await sb.from('movimientos').delete().eq('id', id);
+  if(!error && mov && (mov.archivos||[]).length){ try{ await sb.storage.from('facturas').remove(mov.archivos.map(a=>a.path)); }catch(e){} }
   if(error){ alert('Error al borrar: ' + error.message); return; }
   await recalcularSaldos(clienteActualId);
   await cargarMovimientosCliente(clienteActualId);
