@@ -443,6 +443,11 @@
     <input type="text" inputmode="decimal" class="input-monto" id="ePago" value="$0">
     <label>Observaciones</label>
     <textarea id="eObs" rows="3" style="width:100%;padding:10px;border:1px solid var(--gris-borde);border-radius:6px;font-size:1rem;font-family:inherit;"></textarea>
+    <div id="eFacturasWrap" class="hidden" style="margin-top:14px;">
+      <label>📎 Facturas de esta venta</label>
+      <div id="eFacturasLista"></div>
+      <button class="btn" style="width:100%;margin-top:6px;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="adjuntarAMovimiento(edicionActual.id)">➕ Subir foto, PDF o Excel</button>
+    </div>
     <div style="display:flex;gap:8px;margin-top:14px;">
       <button class="btn" style="flex:1;" onclick="guardarEdicionMovimiento()">Guardar cambios</button>
       <button class="btn" style="flex:1;background:#fff;color:#555;border:1px solid var(--gris-borde);" onclick="cerrarModalEditar()">Cancelar</button>
@@ -1096,6 +1101,33 @@ function verFacturas(id){
   setTimeout(()=>{ card.style.outline=''; }, 1500);
 }
 
+function renderFacturasEdicion(){
+  const cont = document.getElementById('eFacturasLista'); if(!cont) return;
+  if(edicionActual.tipo !== 'cliente') return;
+  const m = movimientosCliente.find(x=>x.id===edicionActual.id);
+  const arch = (m && m.archivos) || [];
+  if(!arch.length){ cont.innerHTML = '<div style="color:#666;font-size:.85rem;margin:4px 0;">Sin facturas adjuntas.</div>'; return; }
+  cont.innerHTML = arch.map((a,i)=>{
+    const nombre = String(a.nombre||'Factura').replace(/</g,'&lt;');
+    const esImg = /\.(jpe?g|png|gif|webp|heic)$/i.test(a.nombre||'');
+    const icono = esImg ? `<img src="${urlArchivo(a)}" alt="">` : (/\.xlsx?$|\.csv$/i.test(a.nombre||'') ? '📊' : '📄');
+    return `<div class="factItem"><div class="th" onclick="window.open(urlArchivo(movimientosCliente.find(x=>x.id===edicionActual.id).archivos[${i}]),'_blank')">${icono}</div><div style="flex:1;" onclick="window.open(urlArchivo(movimientosCliente.find(x=>x.id===edicionActual.id).archivos[${i}]),'_blank')"><b style="font-size:.88rem;">${nombre}</b><small>Tocá para abrir</small></div><button class="miniBtn del" onclick="quitarArchivoEdicion(${i})">🗑</button></div>`;
+  }).join('');
+}
+
+async function quitarArchivoEdicion(i){
+  const m = movimientosCliente.find(x=>x.id===edicionActual.id);
+  if(!m || !m.archivos || !m.archivos[i]) return;
+  if(!confirm('¿Quitar este archivo de la venta?')) return;
+  const a = m.archivos[i];
+  const resto = m.archivos.filter((_,k)=>k!==i);
+  const {error} = await sb.from('movimientos').update({archivos: resto}).eq('id', m.id);
+  if(error){ alert('No se pudo quitar: '+error.message); return; }
+  try{ await sb.storage.from('facturas').remove([a.path]); }catch(e){}
+  await cargarMovimientosCliente(clienteActualId);
+  renderFacturasEdicion();
+}
+
 let movimientoParaAdjuntar = null;
 function adjuntarAMovimiento(id){
   movimientoParaAdjuntar = id;
@@ -1112,6 +1144,7 @@ async function subirAMovimientoExistente(ev){
     const {error} = await sb.from('movimientos').update({archivos: todos}).eq('id', movimientoParaAdjuntar);
     if(error) throw new Error(error.message);
     await cargarMovimientosCliente(clienteActualId);
+    renderFacturasEdicion();
   }catch(e){
     alert('No se pudo adjuntar la factura: ' + (e.message||e));
   }
@@ -1631,6 +1664,8 @@ function abrirEdicionCliente(id){
   setMoneyInputValue('ePago', m.pago);
   document.getElementById('eObs').value = m.observaciones || '';
   document.getElementById('msgEdicion').textContent = '';
+  document.getElementById('eFacturasWrap').classList.remove('hidden');
+  renderFacturasEdicion();
   document.getElementById('modalEditar').classList.remove('hidden');
 }
 
@@ -1654,6 +1689,7 @@ function abrirEdicionProveedor(id){
   setMoneyInputValue('ePago', m.pago);
   document.getElementById('eObs').value = m.observaciones || '';
   document.getElementById('msgEdicion').textContent = '';
+  document.getElementById('eFacturasWrap').classList.add('hidden');
   document.getElementById('modalEditar').classList.remove('hidden');
 }
 
