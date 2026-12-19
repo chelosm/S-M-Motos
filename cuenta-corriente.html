@@ -116,6 +116,8 @@
   .bdg.amarillo{background:#fff3b0;color:#7a5d00;}
   .bdg.naranja{background:#ffd9a8;color:#8a4600;}
   .bdg.rojo{background:#f7c6c0;color:#8e1b10;}
+  .vencLine{display:block;font-size:.76rem;font-weight:600;color:#555;margin-top:3px;}
+  .vencLine b.v{color:#c0392b;}
   .bdg.verde{background:#d4f0dc;color:#1e6b34;}
   .clienteItem.verde{border-left:5px solid #1e7e34;}
   .clienteItem.amarillo{border-left:5px solid #F5C518;}
@@ -179,8 +181,8 @@
 <div id="loginBox">
   <h2>S-M Motos</h2>
   <p style="color:#666;font-size:.9rem;">Cuenta Corriente de Clientes</p>
-  <input type="password" id="passInput" placeholder="Contraseña de administrador" inputmode="text" autocomplete="current-password" onkeydown="if(event.key==='Enter')intentarLogin()">
-  <button class="btn" id="loginBtn" onclick="intentarLogin()" style="width:100%;">Ingresar</button>
+  <input type="password" id="passInput" placeholder="Contraseña" inputmode="text">
+  <button class="btn" onclick="intentarLogin()" style="width:100%;">Ingresar</button>
   <div id="loginError"></div>
 </div>
 
@@ -230,6 +232,7 @@
         <div class="saldoBox" id="saldoActualBox">
           <div style="font-size:.8rem;color:#666;">Saldo actual</div>
           <div class="monto" id="saldoActualMonto">$0</div>
+          <div id="saldoVencidoInfo" style="font-size:.85rem;font-weight:600;margin-top:6px;"></div>
         </div>
         <button class="btn" style="width:100%;" onclick="exportarImagen()">📤 Compartir resumen (imagen)</button>
         <button class="btn" style="width:100%;margin-top:8px;background:#fff;color:var(--negro);border:1px solid var(--gris-borde);" onclick="ajustarSaldoCliente()">⚙️ Ajustar saldo</button>
@@ -485,7 +488,7 @@
 /* ---------- CONFIG ---------- */
 const SUPABASE_URL = "https://lzozlxxcnkqznnuueuxd.supabase.co";
 const SUPABASE_KEY = "sb_publishable_pX8-nV0ceP1Q5CWPl2baiA_S9BSCDq6";
-const ADMIN_EMAIL = "admin@smmotos.com"; // usuario administrador de Supabase (el mismo de la web)
+const PASSWORD = "chelo1234";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -532,7 +535,6 @@ async function abrirEstadisticas(){
   const inp = document.getElementById('estMes');
   if(!inp.value){ const h=new Date(); inp.value = h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0'); }
   document.getElementById('estContenido').innerHTML = '<div class="card">Cargando...</div>';
-  if(!(await haySesion())){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); return; }
   try{
     const cl = await traerTodo('clientes','id,nombre'); estNomCli = {}; cl.forEach(c=>estNomCli[c.id]=c.nombre);
     const pv = await traerTodo('proveedores','id,nombre'); estNomProv = {}; pv.forEach(c=>estNomProv[c.id]=c.nombre);
@@ -686,56 +688,24 @@ function exportarExcelEstadisticas(){
   XLSX.writeFile(wb, 'Estadisticas_SM_Motos_'+mes+'.xlsx');
 }
 
-/* ---------- LOGIN (usuario administrador real de Supabase) ---------- */
-function mostrarApp(){
-  document.getElementById('loginBox').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
-  document.getElementById('mFecha').valueAsDate = new Date();
-  document.getElementById('pFecha').valueAsDate = new Date();
-  cargarValorDolarGuardado();
-  cargarClientes();
+/* ---------- LOGIN ---------- */
+function intentarLogin(){
+  const val = document.getElementById('passInput').value;
+  if(val === PASSWORD){
+    document.getElementById('loginBox').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('mFecha').valueAsDate = new Date();
+    document.getElementById('pFecha').valueAsDate = new Date();
+    cargarValorDolarGuardado();
+    cargarClientes();
+  } else {
+    document.getElementById('loginError').textContent = "Contraseña incorrecta";
+  }
 }
-function mostrarLogin(aviso){
+function cerrarSesion(){
   document.getElementById('app').classList.add('hidden');
   document.getElementById('loginBox').classList.remove('hidden');
   document.getElementById('passInput').value = '';
-  document.getElementById('loginError').textContent = aviso || '';
-}
-async function intentarLogin(){
-  const pass = document.getElementById('passInput').value;
-  const err = document.getElementById('loginError');
-  const btn = document.getElementById('loginBtn');
-  if(!pass){ err.textContent = 'Escribí la contraseña'; return; }
-  btn.disabled = true; err.textContent = 'Verificando...';
-  try{
-    const {data, error} = await sb.auth.signInWithPassword({email: ADMIN_EMAIL, password: pass});
-    if(error || !data || !data.session){ err.textContent = 'Contraseña incorrecta'; return; }
-    err.textContent = '';
-    mostrarApp();
-  }catch(e){
-    err.textContent = 'No se pudo conectar. Revisá internet.';
-  }finally{ btn.disabled = false; }
-}
-async function cerrarSesion(){
-  try{ await sb.auth.signOut(); }catch(e){}
-  mostrarLogin('');
-}
-/* Si ya había una sesión de administrador abierta en este navegador, entra directo */
-async function revisarSesionInicial(){
-  try{
-    const {data} = await sb.auth.getSession();
-    if(data && data.session && data.session.user && data.session.user.email === ADMIN_EMAIL){ mostrarApp(); }
-  }catch(e){}
-}
-/* Si la sesión se vence o se cierra en otra pestaña, vuelve al login (así nunca se ve una lista vacía por error) */
-sb.auth.onAuthStateChange((evento)=>{
-  if(evento === 'SIGNED_OUT'){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); }
-});
-async function haySesion(){
-  try{
-    const {data} = await sb.auth.getSession();
-    return !!(data && data.session && data.session.user && data.session.user.email === ADMIN_EMAIL);
-  }catch(e){ return false; }
 }
 
 /* ---------- FORMATO ---------- */
@@ -868,8 +838,9 @@ function calcularAntiguedadDeuda(movs){
   const porCliente = {};
   movs.forEach(m=>{ (porCliente[m.cliente_id] = porCliente[m.cliente_id] || []).push(m); });
   clientes.forEach(c=>{
-    c.dias = null; c.estado = 'verde';
+    c.dias = null; c.estado = 'verde'; c.vencido = 0; c.noVencido = 0;
     if(!(c.saldo > 0)) return;
+    c.noVencido = c.saldo; // si no hay detalle de ventas, se considera a tiempo
     const lotes = [];
     let credito = 0; // pagos hechos antes de la venta: se aplican a la próxima venta
     (porCliente[c.id]||[]).forEach(m=>{
@@ -882,6 +853,8 @@ function calcularAntiguedadDeuda(movs){
       }
     });
     if(!lotes.length) return;
+    c.vencido = 0; c.noVencido = 0;
+    lotes.forEach(l=>{ if(diasDesde(l.fecha) > DIAS_VENCE) c.vencido += l.monto; else c.noVencido += l.monto; });
     c.estado = 'verde';
     c.dias = diasDesde(lotes[0].fecha);
     if(c.dias >= DIAS_GRAVE) c.estado = 'rojo';
@@ -917,7 +890,6 @@ function renderAvisoDeuda(){
 }
 
 async function cargarClientes(){
-  if(!(await haySesion())){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); return; }
   const {data: listaClientes, error: e1} = await sb.from('clientes').select('id,nombre').order('nombre');
   if(e1){ console.error(e1); return; }
 
@@ -932,6 +904,7 @@ async function cargarClientes(){
     id:c.id, nombre:c.nombre, saldo: ultimoSaldo[c.id] ?? 0
   }));
   calcularAntiguedadDeuda(movs||[]);
+  mostrarVencidoFicha();
 
   renderListaClientes();
 }
@@ -940,22 +913,24 @@ function renderListaClientes(){
   const filtro = (document.getElementById('buscadorClientes').value||'').toLowerCase();
   const cont = document.getElementById('listaClientes');
   cont.innerHTML = '';
-  let total = 0;
+  let total = 0, totVenc = 0, totNoVenc = 0;
   clientes
     .filter(c=>c.nombre.toLowerCase().includes(filtro))
     .filter(c=>!filtroDeuda || c.estado===filtroDeuda)
     .sort((a,b)=>a.nombre.localeCompare(b.nombre))
     .forEach(c=>{
       total += Number(c.saldo)||0;
+      totVenc += Number(c.vencido)||0; totNoVenc += Number(c.noVencido)||0;
       const div = document.createElement('div');
       div.className = 'clienteItem ' + (c.estado||'');
       const claseSaldo = c.saldo > 0 ? 'deudor' : (c.saldo < 0 ? 'favor' : '');
-      div.innerHTML = `<span class="nombre">${c.nombre}${c.estado?`<br><span class="bdg ${c.estado}">${textoDeuda(c)}</span>`:''}</span><span class="saldo ${claseSaldo}">${formatoMoneda(c.saldo)}</span>`;
+      div.innerHTML = `<span class="nombre">${c.nombre}${c.estado?`<br><span class="bdg ${c.estado}">${textoDeuda(c)}</span>`:''}${c.vencido>0.5?`<span class="vencLine">Vencido <b class="v">${formatoMoneda(c.vencido)}</b> · A tiempo ${formatoMoneda(c.noVencido)}</span>`:''}</span><span class="saldo ${claseSaldo}">${formatoMoneda(c.saldo)}</span>`;
       div.onclick = () => abrirCliente(c.id);
       cont.appendChild(div);
     });
   renderAvisoDeuda();
-  document.getElementById('totalGeneral').textContent = "Total: " + formatoMoneda(total);
+  document.getElementById('totalGeneral').innerHTML = "Total: " + formatoMoneda(total) +
+    `<div style="font-size:.85rem;font-weight:600;margin-top:4px;"><span style="color:#c0392b;">Vencido: ${formatoMoneda(totVenc)}</span> · <span style="color:#1e6b34;">A tiempo: ${formatoMoneda(totNoVenc)}</span></div>`;
 }
 
 function mostrarFormNuevoCliente(){
@@ -995,6 +970,16 @@ async function cargarMovimientosCliente(id){
   const box = document.getElementById('saldoActualBox');
   box.className = 'saldoBox ' + (saldoActual>0?'deudor':(saldoActual<0?'favor':''));
   document.getElementById('saldoActualMonto').textContent = formatoMoneda(saldoActual);
+  mostrarVencidoFicha();
+}
+
+function mostrarVencidoFicha(){
+  const el = document.getElementById('saldoVencidoInfo'); if(!el) return;
+  const c = clientes.find(x=>x.id===clienteActualId);
+  if(!c || !(c.saldo>0)){ el.innerHTML=''; return; }
+  el.innerHTML = c.vencido>0.5
+    ? `<span style="color:#c0392b;">Vencido: ${formatoMoneda(c.vencido)}</span> · <span style="color:#1e6b34;">A tiempo: ${formatoMoneda(c.noVencido)}</span>`
+    : `<span style="color:#1e6b34;">Nada vencido (${c.dias==null?'':c.dias+' días · '}en plazo)</span>`;
 }
 
 function renderHistorial(){
@@ -1169,7 +1154,6 @@ function mostrarTabProv(cual){
 }
 
 async function cargarProveedores(){
-  if(!(await haySesion())){ mostrarLogin('La sesión se cerró. Volvé a ingresar.'); return; }
   const {data: listaProveedores, error: e1} = await sb.from('proveedores').select('id,nombre').order('nombre');
   if(e1){ console.error(e1); return; }
 
@@ -1527,8 +1511,8 @@ function abrirEdicionCliente(id){
 function abrirEdicionProveedor(id){
   const m = movimientosProveedor.find(x=>x.id===id);
   if(!m) return;
-  const esUsd = (m.moneda || 'ARS') === 'USD';
   edicionActual = {id, tipo:'proveedor', esUsd};
+  const esUsd = (m.moneda || 'ARS') === 'USD';
   document.getElementById('modalEditarTitulo').textContent = 'Editar movimiento';
   document.getElementById('eNumeroFacturaLabel').classList.remove('hidden');
   document.getElementById('eNumeroFactura').classList.remove('hidden');
@@ -1715,15 +1699,17 @@ function exportarExcelClientes(){
 
   const filas = [...clientes]
     .sort((a,b)=>a.nombre.localeCompare(b.nombre))
-    .map(c => [c.nombre, c.saldo || 0]);
+    .map(c => [c.nombre, c.saldo || 0, c.vencido || 0, c.noVencido || 0, c.dias == null ? "" : c.dias]);
 
   const total = filas.reduce((acc, f) => acc + f[1], 0);
+  const totalV = filas.reduce((acc, f) => acc + f[2], 0);
+  const totalN = filas.reduce((acc, f) => acc + f[3], 0);
 
   const hoja = [
-    ["CLIENTES", "SALDO"],
+    ["CLIENTES", "SALDO", "VENCIDO", "A TIEMPO", "DÍAS DE LA DEUDA MÁS VIEJA"],
     ...filas,
     [],
-    ["TOTAL", total]
+    ["TOTAL", total, totalV, totalN]
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(hoja);
@@ -1733,7 +1719,6 @@ function exportarExcelClientes(){
   XLSX.writeFile(wb, `clientes_saldos_${fechaHoy}.xlsx`);
 }
 
-revisarSesionInicial();
 </script>
 </body>
 </html>
