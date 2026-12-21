@@ -850,7 +850,7 @@
     <div data-t="aprobado" onclick="tabPanelClientes('aprobado')">Aprobados</div>
     <div data-t="bloqueado" onclick="tabPanelClientes('bloqueado')">Bloqueados</div>
   </div>
-  <input type="text" id="pc-buscar" placeholder="Buscar por nombre, DNI o localidad" oninput="renderPanelClientes()" style="margin-bottom:10px;">
+  <input type="text" id="pc-buscar" autocomplete="off" name="q-pc-buscar" placeholder="Buscar por nombre, DNI o localidad" oninput="renderPanelClientes()" style="margin-bottom:10px;">
   <div id="pc-lista"></div>
   <button class="cl-btn" style="background:#242836; color:#fff; border:1.5px solid var(--amarillo);" onclick="exportarClientesExcel()">📥 Bajar la lista en Excel</button>
 </div>
@@ -885,7 +885,7 @@
   </div>
 
   <div id="login-box">
-    <input type="password" id="password" placeholder="Contraseña">
+    <input type="password" id="password" placeholder="Contraseña" autocomplete="new-password" name="clave-general">
     <button onclick="iniciarSesion()" id="btn-ingresar">Ingresar</button>
     <button onclick="abrirModalClientes('ingresar')" id="btn-clientes">👤 Ingreso clientes</button>
     <button onclick="abrirPanelClientes()" id="btn-panel-clientes">👥 Clientes web<span id="badge-pend"></span></button>
@@ -933,7 +933,7 @@
   <button onclick="abrirPlanilla()" style="width:100%; background:var(--amarillo-chillon); color:#1a1a1a; border:none; font-weight:800; font-size:1.1rem; padding:14px; border-radius:8px; cursor:pointer; margin-bottom:16px;">📋 Planilla de Venta Diaria</button>
   <div id="buscar-titulo">🔍 Buscá tu artículo por código o nombre</div>
   <div class="filtros" style="margin-bottom:12px;">
-    <input type="text" id="buscador" placeholder="Ej: zapata freno, bujía, GM-0145" oninput="renderTabla()" autocomplete="off">
+    <input type="text" id="buscador" name="q-buscador" placeholder="Ej: zapata freno, bujía, GM-0145" oninput="renderTabla()" autocomplete="off">
   </div>
 
   <div id="contador"></div>
@@ -1004,7 +1004,7 @@
 
   <label style="font-size:0.8rem; color:var(--texto-tenue); display:block; margin-bottom:4px;">Código a buscar (dejalo y tocá "Buscar" para editar uno existente, o escribí uno nuevo)</label>
   <div style="display:flex; gap:8px; margin-bottom:14px;">
-    <input type="text" id="editor-buscar-codigo" placeholder="Ej: ACC050" style="flex:1;">
+    <input type="text" id="editor-buscar-codigo" autocomplete="off" name="q-editor-buscar-codigo" placeholder="Ej: ACC050" style="flex:1;">
     <button onclick="buscarProductoParaEditar()" style="background:var(--metal-claro); color:var(--texto); border:1px solid var(--amarillo); font-weight:700; padding:0 14px; border-radius:6px; cursor:pointer;">🔎 Buscar</button>
   </div>
 
@@ -1063,7 +1063,7 @@
 <div id="overlay-historial" onclick="if(event.target===this) cerrarHistorial()">
   <div id="panel-historial">
     <h2>📚 Historial <button onclick="cerrarHistorial()">✕</button></h2>
-    <input type="text" id="buscar-historial" placeholder="Buscar por cliente, código, producto o fecha" oninput="renderHistorial()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:10px; border-radius:6px; margin-bottom:10px; font-size:0.9rem;">
+    <input type="text" id="buscar-historial" autocomplete="off" name="q-buscar-historial" placeholder="Buscar por cliente, código, producto o fecha" oninput="renderHistorial()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:10px; border-radius:6px; margin-bottom:10px; font-size:0.9rem;">
     <div id="estado-historial" style="font-size:0.78rem; color:var(--texto-tenue); margin-bottom:10px;"></div>
     <div id="lista-historial"></div>
   </div>
@@ -1130,7 +1130,7 @@
       Minorista = precio con tu margen de ganancia. Mayorista = solo costo + IVA, sin margen.
     </div>
 
-    <input type="text" id="buscador-presupuesto" placeholder="🔍 Buscar en el pedido (código o nombre)..." oninput="renderPresupuesto()" style="width:100%; background:var(--asfalto); border:2px solid var(--amarillo); color:var(--texto); padding:10px; border-radius:6px; margin-bottom:10px; font-size:0.9rem;">
+    <input type="text" id="buscador-presupuesto" autocomplete="off" name="q-buscador-presupuesto" placeholder="🔍 Buscar en el pedido (código o nombre)..." oninput="renderPresupuesto()" style="width:100%; background:var(--asfalto); border:2px solid var(--amarillo); color:var(--texto); padding:10px; border-radius:6px; margin-bottom:10px; font-size:0.9rem;">
     <div id="lista-presupuesto"></div>
     <button onclick="recalcularPreciosPresupuesto()" style="width:100%; background:var(--amarillo-chillon); color:#1a1a1a; border:1px dashed #1a1a1a; font-size:0.8rem; padding:8px; border-radius:6px; cursor:pointer; margin:8px 0;">🔄 Recalcular precios con el dólar/modo actual</button>
 
@@ -5263,5 +5263,24 @@ const CHELITO_REGLAS = {
 })();
 </script>
 
+<script>
+// Que el navegador NO ponga solo el CUIT/DNI ni la contraseña guardados en buscadores ni en otros campos.
+// (Solo el ingreso de clientes —ids cl-*— conserva el guardado de usuario y contraseña a propósito.)
+(function () {
+  function blindar() {
+    document.querySelectorAll("input").forEach(function (el) {
+      if (/^cl-/.test(el.id)) return;
+      var t = (el.getAttribute("type") || "text").toLowerCase();
+      if (t === "password") { el.setAttribute("autocomplete", "new-password"); return; }
+      if (t === "text" || t === "search" || t === "tel" || t === "number" || t === "") {
+        if (!el.hasAttribute("autocomplete")) el.setAttribute("autocomplete", "off");
+        el.setAttribute("data-lpignore", "true");
+        el.setAttribute("data-1p-ignore", "true");
+      }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", blindar); else blindar();
+})();
+</script>
 </body>
 </html>

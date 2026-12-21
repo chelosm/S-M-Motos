@@ -453,7 +453,7 @@
 <div id="overlay-costo" onclick="if(event.target===this) cerrarCosto()"><div id="panel-costo"></div></div>
 
 <div id="buscador-wrap">
-  <input type="text" id="buscador" placeholder="Buscar por nombre o código" oninput="onBuscadorInput()">
+  <input type="text" id="buscador" autocomplete="off" name="q-buscador" placeholder="Buscar por nombre o código" oninput="onBuscadorInput()">
 </div>
 <div id="debug-dolar" style="text-align:center; font-size:0.75rem; color:#999; padding:4px;"></div>
 <div id="lineas"></div>
@@ -473,7 +473,7 @@
     <button class="cerrar-x" onclick="cerrarModales()">✕</button>
     <h2>Tu pedido</h2>
     <div id="nota-precios-carrito" style="display:none;font-size:0.8rem;color:var(--gris);margin:-6px 0 10px;">Precios a costo mayorista (sin ganancia)</div>
-    <input type="text" id="buscador-presupuesto" placeholder="🔍 Buscar en el pedido (código o nombre)..." oninput="renderCarrito()" autocomplete="off"
+    <input type="text" id="buscador-presupuesto" name="q-buscador-presupuesto" placeholder="🔍 Buscar en el pedido (código o nombre)..." oninput="renderCarrito()" autocomplete="off"
       style="width:100%;box-sizing:border-box;padding:10px;border:2px solid var(--naranja);border-radius:8px;font-size:0.9rem;margin-bottom:10px;">
     <div id="cart-items"></div>
     <div class="manual-add-box">
@@ -509,7 +509,7 @@
     <button class="cerrar-x" onclick="cerrarSelectorCamion()">✕</button>
     <h2>🚚 ¿Qué llevás este mes?</h2>
     <p style="color:var(--gris);font-size:0.85rem;margin-top:-6px;">Buscá por nombre o tocá la foto para marcar qué llevás este mes.</p>
-    <input type="text" id="camion-buscador" placeholder="Buscar por nombre... ej: cable embrague interno" oninput="renderSelectorCamion()" style="width:100%;margin-bottom:8px;">
+    <input type="text" id="camion-buscador" autocomplete="off" name="q-camion-buscador" placeholder="Buscar por nombre... ej: cable embrague interno" oninput="renderSelectorCamion()" style="width:100%;margin-bottom:8px;">
     <button type="button" onclick="destildarTodoElCamion()" style="background:#eee;border:none;border-radius:8px;padding:8px 12px;font-size:0.8rem;cursor:pointer;margin-bottom:8px;">Destildar todas</button>
     <div id="camion-grid"></div>
   </div>
@@ -520,7 +520,7 @@
     <button class="cerrar-x" onclick="cerrarModales()">✕</button>
     <h2>Panel administrador</h2>
     <div id="admin-login">
-      <input type="password" id="admin-pass" placeholder="Contraseña">
+      <input type="password" id="admin-pass" placeholder="Contraseña" autocomplete="new-password" name="clave-panel-tienda">
       <button class="btn-primario" style="width:100%;padding:10px;border-radius:8px;margin-top:8px;" onclick="loginAdmin()">Ingresar</button>
     </div>
     <div id="admin-content" style="display:none;">
@@ -587,7 +587,7 @@
       </div>
 
       <h3>Productos cargados</h3>
-      <input type="text" id="buscador-admin" placeholder="🔍 Buscar un producto cargado (nombre, código, rubro)..." oninput="renderAdminLista()" autocomplete="off"
+      <input type="text" id="buscador-admin" name="q-buscador-admin" placeholder="🔍 Buscar un producto cargado (nombre, código, rubro)..." oninput="renderAdminLista()" autocomplete="off"
         style="width:100%;padding:10px;border:1px solid var(--borde);border-radius:8px;margin:4px 0 6px;font-size:0.95rem;">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px;">
         <button type="button" id="btn-filtro-sinstock" onclick="toggleFiltroSinStock()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--borde);background:#fff;cursor:pointer;font-weight:700;">🔴 Solo sin stock</button>
@@ -3042,6 +3042,25 @@ verificarAcceso().then(ok => {
   cargarProductos();
   actualizarBarra();
 });
+</script>
+<script>
+// Que el navegador NO ponga solo el CUIT/DNI ni la contraseña guardados en buscadores ni en otros campos.
+// (Solo el ingreso de clientes —ids cl-*— conserva el guardado de usuario y contraseña a propósito.)
+(function () {
+  function blindar() {
+    document.querySelectorAll("input").forEach(function (el) {
+      if (/^cl-/.test(el.id)) return;
+      var t = (el.getAttribute("type") || "text").toLowerCase();
+      if (t === "password") { el.setAttribute("autocomplete", "new-password"); return; }
+      if (t === "text" || t === "search" || t === "tel" || t === "number" || t === "") {
+        if (!el.hasAttribute("autocomplete")) el.setAttribute("autocomplete", "off");
+        el.setAttribute("data-lpignore", "true");
+        el.setAttribute("data-1p-ignore", "true");
+      }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", blindar); else blindar();
+})();
 </script>
 </body>
 </html>
