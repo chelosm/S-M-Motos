@@ -710,6 +710,17 @@
   #ec-msg { font-size:0.88rem; text-align:center; margin-top:12px; min-height:1.2em; color:var(--rojo-sinstock); }
   #btn-panel-clientes { background:#242836 !important; color:#fff !important; border:1.5px solid var(--verde-stock) !important; display:none; }
   #badge-pend { background:var(--naranja); color:#1a1a1a; border-radius:20px; padding:1px 7px; font-size:0.72rem; font-weight:800; margin-left:4px; }
+  #btn-pedidos-web { background:#242836 !important; color:#fff !important; border:1.5px solid var(--naranja) !important; display:none; }
+  #badge-ped { background:#d93025; color:#fff; border-radius:20px; padding:1px 7px; font-size:0.72rem; font-weight:800; margin-left:4px; }
+  #badge-ped:empty { display:none; }
+  #fondo-pedweb { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:6500; }
+  #fondo-pedweb.abierto { display:block; }
+  #panel-pedidos-web { display:none; position:fixed; top:0; left:50%; transform:translateX(-50%); width:min(100%,520px); max-height:100vh; overflow-y:auto; background:var(--asfalto); z-index:6600; padding:18px 14px 28px; border-bottom:3px solid var(--naranja); border-radius:0 0 14px 14px; }
+  #panel-pedidos-web.abierto { display:block; }
+  .pw-items { font-size:0.88rem; margin:8px 0 6px; line-height:1.5; }
+  .pw-total { font-weight:800; color:var(--verde-stock); font-size:1.05rem; }
+  .pw-nota { font-size:0.85rem; color:var(--amarillo-chillon); margin-top:6px; word-break:break-word; }
+  .pw-b2 { background:#2a2f42; color:var(--amarillo-chillon); border:1px solid var(--amarillo) !important; }
   #fondo-clientes, #fondo-panelcli { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:6500; }
   #fondo-clientes.abierto, #fondo-panelcli.abierto { display:block; }
   #modal-clientes, #panel-clientes-web { display:none; position:fixed; top:0; left:50%; transform:translateX(-50%); width:min(100%,460px); max-height:100vh; overflow-y:auto; background:var(--asfalto); z-index:6600; padding:18px 14px 28px; border-bottom:3px solid var(--amarillo); border-radius:0 0 14px 14px; }
@@ -855,6 +866,18 @@
   <button class="cl-btn" style="background:#242836; color:#fff; border:1.5px solid var(--amarillo);" onclick="exportarClientesExcel()">📥 Bajar la lista en Excel</button>
 </div>
 
+<!-- ===== Administrador: pedidos que envían los clientes ===== -->
+<div id="fondo-pedweb" onclick="cerrarPedidosWeb()"></div>
+<div id="panel-pedidos-web" role="dialog" aria-label="Pedidos recibidos">
+  <div class="pc-top"><b>📥 Pedidos recibidos</b><button onclick="cerrarPedidosWeb()" aria-label="Cerrar">✕</button></div>
+  <div class="pc-cont" id="pw-cont"></div>
+  <div class="cl-tabs" id="pw-tabs">
+    <div data-t="nuevo" onclick="tabPedidosWeb('nuevo')">Nuevos</div>
+    <div data-t="atendido" onclick="tabPedidosWeb('atendido')">Atendidos</div>
+  </div>
+  <div id="pw-lista"></div>
+</div>
+
 
 
 <header>
@@ -889,6 +912,7 @@
     <button onclick="iniciarSesion()" id="btn-ingresar">Ingresar</button>
     <button onclick="abrirModalClientes('ingresar')" id="btn-clientes">👤 Ingreso clientes</button>
     <button onclick="abrirPanelClientes()" id="btn-panel-clientes">👥 Clientes web<span id="badge-pend"></span></button>
+    <button onclick="abrirPedidosWeb()" id="btn-pedidos-web">📥 Pedidos recibidos<span id="badge-ped"></span></button>
     <button onclick="abrirCambioClave(false)" id="btn-mi-clave">🔑 Mi contraseña</button>
     <button onclick="cerrarSesion()" id="btn-salir" style="display:none; background:var(--metal-claro); color:var(--texto);">Salir</button>
     <span id="estado-login">Sin sesión — precios ocultos</span>
@@ -1149,6 +1173,13 @@
       <input type="number" id="input-descuento-presupuesto" min="0" max="100" value="0" oninput="renderPresupuesto()" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:8px; border-radius:5px; margin-top:4px;">
     </label>
     <input type="text" id="input-cliente-presupuesto" placeholder="Nombre del cliente (opcional)" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:10px; border-radius:6px; margin-bottom:10px; font-size:0.9rem;">
+    <div id="caja-enviar-pedido" style="display:none; margin-bottom:12px;">
+      <label style="font-size:0.85rem; display:block; margin-bottom:6px;">Nota para S-M Motos (opcional)
+        <input type="text" id="nota-pedido-web" maxlength="300" placeholder="Ej: paso a retirar el jueves" style="width:100%; background:var(--asfalto); border:1px solid var(--metal-claro); color:var(--texto); padding:10px; border-radius:6px; margin-top:4px; font-size:16px;">
+      </label>
+      <button id="btn-enviar-pedido-web" onclick="enviarPedidoWeb()" style="width:100%; background:var(--verde-stock); color:#0a0a0a; border:none; font-weight:800; padding:14px; border-radius:8px; font-size:1rem; cursor:pointer;">📨 Enviar pedido a S-M Motos</button>
+      <div id="estado-enviar-pedido" style="text-align:center; font-size:0.9rem; margin-top:8px; min-height:1.2em;"></div>
+    </div>
     <button id="btn-confirmar-venta" onclick="confirmarVentaPresupuesto()" style="display:none; width:100%; background:var(--verde-stock); color:#0a0a0a; border:none; font-weight:800; padding:12px; border-radius:8px; font-size:0.95rem; cursor:pointer; margin-bottom:10px;">✅ Confirmar venta (descontar stock)</button>
     <button onclick="exportarPresupuestoExcel()" style="width:100%; background:var(--amarillo-chillon); color:#1a1a1a; border:none; font-weight:700; padding:12px; border-radius:8px; font-size:0.95rem; cursor:pointer; margin-bottom:10px;">📊 Exportar a Excel</button>
     <button onclick="generarImagenPresupuesto()" style="width:100%; background:var(--amarillo); color:#1a1a1a; border:none; font-weight:700; padding:12px; border-radius:8px; font-size:0.95rem; cursor:pointer; margin-bottom:10px;">🖼️ Generar imagen / Compartir</button>
@@ -2002,6 +2033,7 @@
   }
   function tabPanelClientes(t) { tabPanelCli = t; renderPanelClientes(); }
   async function actualizarBadgePendientes() {
+    actualizarBadgePedidos();
     try {
       const r = await db.from("ClienteWeb").select("user_id", { count: "exact", head: true }).eq("estado", "pendiente");
       const b = document.getElementById("badge-pend");
@@ -2132,6 +2164,178 @@
       msg("No se pudo conectar. Probá de nuevo.");
     } finally { btn.disabled = false; }
   }
+  /* ---------- Pedidos enviados por los clientes ---------- */
+  // Cliente: arma el pedido como siempre y lo manda directo al administrador
+  function actualizarCajaEnviarPedido() {
+    const caja = document.getElementById("caja-enviar-pedido");
+    if (!caja) return;
+    caja.style.display = (logueado && !esAdmin && !esComercio) ? "" : "none";
+    const est = document.getElementById("estado-enviar-pedido");
+    if (est) { est.textContent = ""; est.style.color = ""; }
+    const btn = document.getElementById("btn-enviar-pedido-web");
+    if (btn) btn.disabled = false;
+  }
+  function totalPedidoActual() {
+    const desc = Math.min(100, Math.max(0, parseFloat((document.getElementById("input-descuento-presupuesto") || {}).value) || 0));
+    const sub = PRESUPUESTO.reduce((s, it) => s + it.precioUnitario * it.cantidad, 0);
+    return Math.round(sub * (1 - desc / 100) * 100) / 100;
+  }
+  async function enviarPedidoWeb() {
+    sincronizarPresupuestoDesdeStorage();
+    const est = document.getElementById("estado-enviar-pedido");
+    const ponerEstado = (t, ok) => { est.textContent = t; est.style.color = ok ? "var(--verde-stock)" : "var(--rojo-sinstock)"; };
+    if (PRESUPUESTO.length === 0) { ponerEstado("Todavía no agregaste nada al pedido.", false); return; }
+    if (!esCliente) {
+      ponerEstado("Para enviar el pedido tenés que ingresar con tu usuario de cliente (DNI o CUIT).", false);
+      cerrarPresupuesto(); abrirModalClientes("ingresar");
+      return;
+    }
+    const total = totalPedidoActual();
+    const unidades = PRESUPUESTO.reduce((s, it) => s + it.cantidad, 0);
+    if (!confirm("¿Enviar el pedido a S-M Motos?\n\n" + PRESUPUESTO.length + " producto(s), " + unidades + " unidades\nTotal: " + fmtPesos(total))) return;
+    const items = PRESUPUESTO.map(it => ({ codigo: it.codigo || "", descripcion: it.descripcion || "", cantidad: it.cantidad, precio: it.precioUnitario }));
+    const nota = ((document.getElementById("nota-pedido-web") || {}).value || "").trim();
+    const btn = document.getElementById("btn-enviar-pedido-web");
+    btn.disabled = true; ponerEstado("Enviando...", true);
+    try {
+      const { data, error } = await db.rpc("enviar_pedido", { items: items, total: total, nota: nota });
+      if (error) { ponerEstado("No se pudo enviar: " + error.message, false); btn.disabled = false; return; }
+      vaciarPresupuesto();
+      const inp = document.getElementById("nota-pedido-web"); if (inp) inp.value = "";
+      ponerEstado("✅ ¡Pedido enviado! N° " + String(data).padStart(4, "0") + ". Te vamos a contactar para confirmarlo.", true);
+      avisoGrande("✅ Pedido N° " + String(data).padStart(4, "0") + " enviado", true);
+    } catch (e) {
+      ponerEstado("No se pudo conectar. Revisá tu internet y probá de nuevo.", false);
+      btn.disabled = false;
+    }
+  }
+
+  // Administrador: ve, imprime, marca como atendido o elimina los pedidos recibidos
+  let PEDIDOS_WEB = [], tabPedWeb = "nuevo";
+  const nroPedido = id => String(id).padStart(4, "0");
+  async function actualizarBadgePedidos() {
+    if (!esAdmin) return;
+    try {
+      const r = await db.from("PedidoWeb").select("id", { count: "exact", head: true }).eq("estado", "nuevo");
+      const b = document.getElementById("badge-ped");
+      if (b && !r.error) b.textContent = r.count > 0 ? String(r.count) : "";
+    } catch (e) {}
+  }
+  async function abrirPedidosWeb() {
+    if (!esAdmin) return;
+    document.getElementById("fondo-pedweb").classList.add("abierto");
+    document.getElementById("panel-pedidos-web").classList.add("abierto");
+    document.getElementById("pw-lista").textContent = "Cargando...";
+    await cargarPedidosWeb();
+  }
+  function cerrarPedidosWeb() {
+    document.getElementById("fondo-pedweb").classList.remove("abierto");
+    document.getElementById("panel-pedidos-web").classList.remove("abierto");
+  }
+  async function cargarPedidosWeb() {
+    const { data, error } = await db.from("PedidoWeb").select("*").order("created_at", { ascending: false }).limit(500);
+    if (error) {
+      document.getElementById("pw-lista").textContent = "No se pudo leer: " + error.message + " ¿Corriste el SQL de pedidos?";
+      return;
+    }
+    PEDIDOS_WEB = data || [];
+    renderPedidosWeb();
+    actualizarBadgePedidos();
+  }
+  function tabPedidosWeb(t) { tabPedWeb = t; renderPedidosWeb(); }
+  function renderPedidosWeb() {
+    const n = e => PEDIDOS_WEB.filter(p => p.estado === e).length;
+    document.getElementById("pw-cont").innerHTML =
+      '<div style="border-color:var(--naranja);"><strong style="color:var(--naranja);">' + n("nuevo") + '</strong><small>Nuevos</small></div>' +
+      '<div><strong>' + n("atendido") + '</strong><small>Atendidos</small></div>';
+    document.querySelectorAll("#pw-tabs div").forEach(d => d.classList.toggle("on", d.dataset.t === tabPedWeb));
+    const lista = PEDIDOS_WEB.filter(p => p.estado === tabPedWeb);
+    const caja = document.getElementById("pw-lista");
+    if (!lista.length) { caja.innerHTML = '<div class="cl-mini">' + (tabPedWeb === "nuevo" ? "No hay pedidos nuevos." : "Todavía no marcaste ninguno como atendido.") + '</div>'; return; }
+    caja.innerHTML = lista.map(p => {
+      const its = Array.isArray(p.items) ? p.items : [];
+      const wa = waLinkCli(p.cliente_telefono, "Hola " + p.cliente_nombre + ", recibimos tu pedido N° " + nroPedido(p.id) + " en S-M Motos. Te escribimos para confirmarlo.");
+      const lineas = its.map(it => escCli(it.cantidad) + " × " + escCli(it.descripcion || "") + (it.codigo ? ' <span style="color:var(--texto-tenue);">(' + escCli(it.codigo) + ")</span>" : "")).join("<br>");
+      const id = Number(p.id);
+      return '<div class="pc-card"><h4>' + (p.estado === "nuevo" ? "🔔 " : "✅ ") + escCli(p.cliente_nombre) + ' <span class="pc-nuevo" style="background:var(--metal-claro);color:#fff;">N° ' + nroPedido(p.id) + '</span></h4>' +
+        '<div class="d">' + escCli(fmtDniCli(p.cliente_dni)) + (p.cliente_telefono ? ' · ' + escCli(p.cliente_telefono) : '') + '<br>' +
+        escCli([p.cliente_direccion, p.cliente_localidad].filter(Boolean).join(", ")) + '<br>' + haceCli(p.created_at) + ' · ' + escCli(new Date(p.created_at).toLocaleString("es-AR")) + '</div>' +
+        '<div class="pw-items">' + lineas + '</div>' +
+        '<div class="pw-total">Total ' + escCli(fmtPesos(Number(p.total) || 0)) + ' · ' + its.reduce((s, it) => s + (Number(it.cantidad) || 0), 0) + ' unidades</div>' +
+        (p.nota ? '<div class="pw-nota">📝 ' + escCli(p.nota) + '</div>' : "") +
+        '<div class="pc-fila">' +
+          (p.estado === "nuevo" ? '<button class="pc-ap" onclick="marcarPedidoWeb(' + id + ',\'atendido\')">✔ Atendido</button>' : '<button class="pw-b2" onclick="marcarPedidoWeb(' + id + ',\'nuevo\')">↩ A nuevos</button>') +
+          (wa ? '<a class="pc-wa" href="' + escCli(wa) + '" target="_blank" rel="noopener">💬</a>' : "") +
+        '</div>' +
+        '<div class="pc-fila"><button class="pw-b2" onclick="imprimirPedidoWeb(' + id + ')">🖨️ Imprimir</button><button class="pw-b2" onclick="excelPedidoWeb(' + id + ')">📥 Excel</button><button class="pc-bl" onclick="eliminarPedidoWeb(' + id + ')">🗑️</button></div></div>';
+    }).join("");
+  }
+  async function marcarPedidoWeb(id, estado) {
+    const p = PEDIDOS_WEB.find(x => Number(x.id) === id);
+    if (!p) return;
+    const cambios = { estado: estado, atendido_at: estado === "atendido" ? new Date().toISOString() : null };
+    const { error } = await db.from("PedidoWeb").update(cambios).eq("id", id);
+    if (error) { alert("No se pudo cambiar: " + error.message); return; }
+    Object.assign(p, cambios);
+    renderPedidosWeb(); actualizarBadgePedidos();
+  }
+  async function eliminarPedidoWeb(id) {
+    const p = PEDIDOS_WEB.find(x => Number(x.id) === id);
+    if (!p) return;
+    if (!confirm("¿Eliminar el pedido N° " + nroPedido(p.id) + " de " + p.cliente_nombre + "?\n\nNo se puede deshacer.")) return;
+    const { error } = await db.from("PedidoWeb").delete().eq("id", id);
+    if (error) { alert("No se pudo eliminar: " + error.message); return; }
+    PEDIDOS_WEB = PEDIDOS_WEB.filter(x => Number(x.id) !== id);
+    renderPedidosWeb(); actualizarBadgePedidos();
+    mostrarDebug("Pedido eliminado");
+  }
+  function imprimirPedidoWeb(id) {
+    const p = PEDIDOS_WEB.find(x => Number(x.id) === id);
+    if (!p) return;
+    const its = Array.isArray(p.items) ? p.items : [];
+    const filas = its.map(it => "<tr><td style='text-align:center'>" + escCli(it.cantidad) + "</td><td>" + escCli(it.codigo || "") + "</td><td>" + escCli(it.descripcion || "") + "</td><td style='text-align:right'>" + escCli(fmtPesos(Number(it.precio) || 0)) + "</td><td style='text-align:right'>" + escCli(fmtPesos((Number(it.precio) || 0) * (Number(it.cantidad) || 0))) + "</td></tr>").join("");
+    const html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Pedido " + nroPedido(p.id) + "</title><style>" +
+      "body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:24px;font-size:14px}h1{margin:0 0 4px;font-size:22px}.n{font-size:16px;margin-bottom:12px}" +
+      "table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #999;padding:6px 8px}th{background:#eee;text-align:left}" +
+      ".tot{text-align:right;font-size:18px;font-weight:bold;margin-top:12px}.nota{margin-top:12px;padding:8px;border:1px dashed #666}</style></head><body>" +
+      "<h1>S-M MOTOS</h1><div class='n'>Pedido N° <b>" + nroPedido(p.id) + "</b> · " + escCli(new Date(p.created_at).toLocaleString("es-AR")) + "</div>" +
+      "<div><b>" + escCli(p.cliente_nombre) + "</b><br>" + escCli(fmtDniCli(p.cliente_dni)) + (p.cliente_telefono ? " · Tel: " + escCli(p.cliente_telefono) : "") + "<br>" + escCli([p.cliente_direccion, p.cliente_localidad].filter(Boolean).join(", ")) + "</div>" +
+      "<table><thead><tr><th style='width:50px'>Cant</th><th>Código</th><th>Descripción</th><th style='text-align:right'>P. unit</th><th style='text-align:right'>Parcial</th></tr></thead><tbody>" + filas + "</tbody></table>" +
+      "<div class='tot'>TOTAL " + escCli(fmtPesos(Number(p.total) || 0)) + "</div>" +
+      (p.nota ? "<div class='nota'><b>Nota del cliente:</b> " + escCli(p.nota) + "</div>" : "") +
+      "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>";
+    const w = window.open("", "_blank");
+    if (!w) { alert("El navegador bloqueó la ventana. Permití las ventanas emergentes de esta página y probá de nuevo."); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+  function excelPedidoWeb(id) {
+    const p = PEDIDOS_WEB.find(x => Number(x.id) === id);
+    if (!p) return;
+    const its = Array.isArray(p.items) ? p.items : [];
+    const filas = [];
+    filas.push(["", "CLIENTE", p.cliente_nombre, new Date(p.created_at).toLocaleString("es-AR"), "Pedido N° " + nroPedido(p.id)]);
+    filas.push(["", fmtDniCli(p.cliente_dni), p.cliente_telefono || "", [p.cliente_direccion, p.cliente_localidad].filter(Boolean).join(", "), ""]);
+    filas.push(["CANT", "CODIGO", "DESCRIPCION", "P.UNIT", "P.PARCIAL"]);
+    its.forEach(it => {
+      const pu = Number(it.precio) || 0, c = Number(it.cantidad) || 0;
+      filas.push([c, it.codigo || "", it.descripcion || "", fmtPesos(pu), fmtPesos(pu * c)]);
+    });
+    filas.push([]);
+    filas.push(["", "", "", "TOTAL PEDIDO =", fmtPesos(Number(p.total) || 0)]);
+    if (p.nota) { filas.push([]); filas.push(["", "NOTA", p.nota, "", ""]); }
+    const hoja = XLSX.utils.aoa_to_sheet(filas);
+    hoja["!cols"] = [{wch:6},{wch:13},{wch:56},{wch:14},{wch:15}];
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Pedido");
+    guardarExcelA4(libro, "Pedido_" + nroPedido(p.id) + "_" + String(p.cliente_nombre).replace(/\s+/g, "_") + ".xlsx", 3);
+  }
+  // Mientras la web está abierta, el aviso de pedidos y clientes nuevos se actualiza solo
+  setInterval(() => {
+    if (!esAdmin) return;
+    actualizarBadgePedidos(); actualizarBadgePendientes();
+    if (document.getElementById("panel-pedidos-web").classList.contains("abierto")) cargarPedidosWeb();
+  }, 60000);
+
   function exportarClientesExcel() {
     if (typeof XLSX === "undefined") { alert("No se pudo generar el Excel (falta cargar la librería). Probá de nuevo."); return; }
     const fmt = iso => iso ? new Date(iso).toLocaleDateString("es-AR") : "";
@@ -2242,6 +2446,7 @@
       document.getElementById("btn-clientes").style.display = "none";
       document.getElementById("btn-mi-clave").style.display = esCliente ? "inline-block" : "none";
       document.getElementById("btn-panel-clientes").style.display = esAdmin ? "inline-block" : "none";
+      document.getElementById("btn-pedidos-web").style.display = esAdmin ? "inline-block" : "none";
     } else {
       estado.textContent = "Sin sesión — precios ocultos";
       estado.classList.remove("activo");
@@ -2256,6 +2461,7 @@
       document.getElementById("btn-clientes").style.display = "";
       document.getElementById("btn-mi-clave").style.display = "none";
       document.getElementById("btn-panel-clientes").style.display = "none";
+      document.getElementById("btn-pedidos-web").style.display = "none";
     }
   }
 
@@ -3634,6 +3840,7 @@ function claveStockConfirmado(){ return CLAVE_STOCK_CONFIRMADO + (CAMPO_STOCK ==
     renderPresupuesto();
     actualizarBotonesModo();
     actualizarBotonConfirmarVenta();
+    actualizarCajaEnviarPedido();
     const estadoStock = document.getElementById("estado-stock-presupuesto");
     if (estadoStock) estadoStock.textContent = "";
     document.getElementById("overlay-presupuesto").classList.add("abierto");

@@ -488,6 +488,13 @@
     </div>
     <div class="total-row"><span>Total</span><span id="cart-total-2">$0</span></div>
     <button id="btn-confirmar-venta" class="btn-primario" style="display:none;width:100%;margin-bottom:10px;" onclick="confirmarVentaTienda()">✅ Confirmar venta (descontar stock)</button>
+    <div id="caja-enviar-pedido" style="display:none;margin-bottom:12px;">
+      <label style="display:block;font-size:0.85rem;margin-bottom:6px;">Nota para S-M Motos (opcional)
+        <input type="text" id="nota-pedido-web" maxlength="300" placeholder="Ej: paso a retirar el jueves" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:16px;margin-top:4px;">
+      </label>
+      <button id="btn-enviar-pedido-web" type="button" onclick="enviarPedidoWeb()" style="width:100%;background:#2f9e5b;color:#fff;border:none;font-weight:800;padding:14px;border-radius:10px;font-size:1rem;cursor:pointer;">📨 Enviar pedido a S-M Motos</button>
+      <div id="estado-enviar-pedido" style="text-align:center;font-size:0.9rem;margin-top:8px;min-height:1.2em;"></div>
+    </div>
     <div class="sheet-actions">
       <button class="btn-secundario" onclick="vaciarCarrito()">Vaciar</button>
       <button class="btn-secundario" onclick="exportarExcel()">📊 Excel</button>
@@ -2132,11 +2139,68 @@ async function actualizarBotonConfirmarVenta(){
   b.style.display = admin ? "block" : "none";
 }
 
+// ===== Enviar el pedido directo a S-M Motos (lo recibe el administrador en la web) =====
+// El pedido es el compartido con la web: lo agregado acá y en el catálogo, a precio mayorista.
+let emailSesionPedido = "";
+async function actualizarCajaEnviarPedido(){
+  const caja = document.getElementById("caja-enviar-pedido");
+  if(!caja) return;
+  let em = "";
+  try { const { data } = await sb.auth.getSession(); em = (data && data.session && data.session.user && data.session.user.email) || ""; } catch(e) {}
+  emailSesionPedido = em;
+  const esAdminOComercio = (em === "admin@smmotos.com" || em === "comercio@smmotos.com");
+  caja.style.display = (accesoOk && !esAdminOComercio) ? "block" : "none";
+  const est = document.getElementById("estado-enviar-pedido");
+  if(est){ est.textContent = ""; est.style.color = ""; }
+  const btn = document.getElementById("btn-enviar-pedido-web");
+  if(btn) btn.disabled = false;
+}
+async function enviarPedidoWeb(){
+  try { sincronizarPresupuestoCompartido(); } catch(e) {}
+  const est = document.getElementById("estado-enviar-pedido");
+  const ponerEstado = (t, ok) => { est.textContent = t; est.style.color = ok ? "#1a7f45" : "#c0392b"; };
+  const compartido = leerPresupuestoCompartido().filter(it => it && it.cantidad > 0);
+  if(!compartido.length){ ponerEstado("Todavía no agregaste nada al pedido.", false); return; }
+  if(!/@clientes\.smmotos\.com$/i.test(emailSesionPedido)){
+    ponerEstado("Para enviar el pedido tenés que ingresar con tu usuario de cliente (DNI o CUIT) desde la web.", false);
+    if(confirm("Para enviar el pedido tenés que ingresar con tu usuario de cliente (DNI o CUIT).\n\n¿Ir a la web para ingresar?")) window.open("https://chelosm.github.io/S-M-Motos/catalogo-base.html", "_blank", "noopener");
+    return;
+  }
+  const total = Math.round(compartido.reduce((a, it) => a + (Number(it.precioUnitario) || 0) * it.cantidad, 0) * 100) / 100;
+  const unidades = compartido.reduce((a, it) => a + it.cantidad, 0);
+  if(!confirm("¿Enviar el pedido a S-M Motos?\n\n" + compartido.length + " producto(s), " + unidades + " unidades\nTotal a precio mayorista: " + money(total))) return;
+  const items = compartido.map(it => ({ codigo: it.codigo || "", descripcion: it.descripcion || "", cantidad: it.cantidad, precio: Number(it.precioUnitario) || 0 }));
+  const nota = ((document.getElementById("nota-pedido-web") || {}).value || "").trim();
+  const btn = document.getElementById("btn-enviar-pedido-web");
+  btn.disabled = true; ponerEstado("Enviando...", true);
+  try {
+    const { data, error } = await sb.rpc("enviar_pedido", { items: items, total: total, nota: nota });
+    if(error){ ponerEstado("No se pudo enviar: " + error.message, false); btn.disabled = false; return; }
+    // se vacía todo el pedido (tienda y catálogo) para que no se mande dos veces
+    cart = {}; customItems = {};
+    try { guardarCustomItems(); } catch(e) {}
+    try { guardarCambiosManuales({}); } catch(e) {}
+    guardarCarrito();
+    guardarPresupuestoCompartido([]);
+    try { limpiarStockConfirmado(); } catch(e) {}
+    _firmaCarrito = firmaCarritoStorage();
+    const inp = document.getElementById("nota-pedido-web"); if(inp) inp.value = "";
+    renderCarrito();
+    try { renderGrid(); } catch(e) {}
+    ponerEstado("✅ ¡Pedido enviado! N° " + String(data).padStart(4, "0") + ". Te vamos a contactar para confirmarlo.", true);
+    showToast("Pedido N° " + String(data).padStart(4, "0") + " enviado");
+  } catch(e){
+    ponerEstado("No se pudo conectar. Revisá tu internet y probá de nuevo.", false);
+    btn.disabled = false;
+  }
+}
+
 function abrirCarrito(){
   const buscador = document.getElementById("buscador-presupuesto");
   if(buscador) buscador.value = "";
   renderCarrito();
   actualizarBotonConfirmarVenta();
+  actualizarCajaEnviarPedido();
   document.getElementById("cart-panel").classList.add("open");
 }
 function cerrarModales(){
